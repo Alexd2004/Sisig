@@ -95,7 +95,8 @@ URLs are not templated in `config.toml` yet; AUTH-01 owns that.
 - **`public` tables**: `profiles`, `user_roles` (roles `customer`, `staff`,
   `admin`, `owner`), `products`, `orders`, `order_items`, `locations` (one store
   for now), `loyalty_settings` (versioned), `points_ledger` (append-only),
-  `point_balances`, `rewards`, `reward_redemptions`, and the chain-wide menu:
+  `point_balances`, `rewards`, `reward_redemptions`, `app_config` (remote
+  config, PLAT-06: public read, admin-only write), and the chain-wide menu:
   `menu_categories`, `menu_items`, `modifier_groups`, `modifier_options` and
   `menu_item_modifier_groups` (soft delete with `archived_at`). `products` is the
   legacy catalogue that orders still reference until DATA-06.
