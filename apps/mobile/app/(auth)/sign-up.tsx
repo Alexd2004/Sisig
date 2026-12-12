@@ -1,10 +1,10 @@
+import { useTranslation } from '@sisig/i18n';
 import { PlaceholderScreen } from '../../src/components/PlaceholderScreen';
 
 export default function SignUpScreen(): JSX.Element {
+  const { t } = useTranslation();
+
   return (
-    <PlaceholderScreen
-      title="Sign up"
-      note="Placeholder. The sign-up form is built in AUTH-01 to AUTH-03."
-    />
+    <PlaceholderScreen title={t('placeholder.signUp.title')} note={t('placeholder.signUp.note')} />
   );
 }

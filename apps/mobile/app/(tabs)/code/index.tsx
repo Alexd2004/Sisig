@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
+import { useTranslation } from '@sisig/i18n';
 import { Button, Text, useThemedStyles, type AppColors } from '@sisig/ui';
+
+// Placeholder until the real counter code (an identifier, not translatable text) is built.
+const SAMPLE_CUSTOMER_CODE = 'SISIG-2024-ABC123';
 
 const createStyles = (c: AppColors) =>
   StyleSheet.create({
@@ -84,49 +88,46 @@ const createStyles = (c: AppColors) =>
   });
 
 export default function CodeScreen(): JSX.Element {
+  const { t } = useTranslation();
   const [showCode, setShowCode] = useState(false);
   const styles = useThemedStyles(createStyles);
 
   return (
     <ScrollView style={styles.container}>
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Your Counter Code</Text>
-        <Text style={styles.description}>
-          Show this code at the counter for rewards and order tracking
-        </Text>
+        <Text style={styles.sectionTitle}>{t('code.title')}</Text>
+        <Text style={styles.description}>{t('code.description')}</Text>
       </View>
 
       {showCode ? (
         <View style={styles.codeCard}>
           <View style={styles.qrPlaceholder}>
-            <Text style={styles.qrText}>📱 QR CODE</Text>
-            <Text style={styles.qrSubtext}>Your unique customer code</Text>
+            <Text style={styles.qrText}>{t('code.qr')}</Text>
+            <Text style={styles.qrSubtext}>{t('code.qrSubtext')}</Text>
           </View>
-          <Text style={styles.codeText}>SISIG-2024-ABC123</Text>
+          <Text style={styles.codeText}>{SAMPLE_CUSTOMER_CODE}</Text>
         </View>
       ) : (
         <View style={styles.lockedCard}>
-          <Text style={styles.lockedText}>🔒 Sign in to view your code</Text>
-          <Button title="Sign In" onPress={() => {}} style={styles.signInButton} />
+          <Text style={styles.lockedText}>{t('code.locked')}</Text>
+          <Button title={t('code.signIn')} onPress={() => {}} style={styles.signInButton} />
         </View>
       )}
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>About Your Code</Text>
-        <Text style={styles.description}>
-          Your unique code identifies you as a customer in our system. Use it to:
-        </Text>
+        <Text style={styles.sectionTitle}>{t('code.aboutTitle')}</Text>
+        <Text style={styles.description}>{t('code.aboutBody')}</Text>
 
         <View style={styles.featureList}>
-          <Text style={styles.feature}>✓ Track your orders in real-time</Text>
-          <Text style={styles.feature}>✓ Earn loyalty points automatically</Text>
-          <Text style={styles.feature}>✓ Redeem rewards at the counter</Text>
-          <Text style={styles.feature}>✓ Receive special offers</Text>
+          <Text style={styles.feature}>{t('code.features.track')}</Text>
+          <Text style={styles.feature}>{t('code.features.earn')}</Text>
+          <Text style={styles.feature}>{t('code.features.redeem')}</Text>
+          <Text style={styles.feature}>{t('code.features.offers')}</Text>
         </View>
       </View>
 
       <Button
-        title={showCode ? 'Hide Code' : 'Show Code'}
+        title={showCode ? t('code.hide') : t('code.show')}
         onPress={() => setShowCode(!showCode)}
         style={styles.toggleButton}
       />

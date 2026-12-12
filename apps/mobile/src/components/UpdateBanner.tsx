@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useTranslation } from '@sisig/i18n';
 import { Button, Text, useThemedStyles, type AppColors } from '@sisig/ui';
 import {
   asyncStorageBannerStore,
@@ -54,6 +55,7 @@ export function UpdateBanner({
   store = asyncStorageBannerStore,
   now = currentTime,
 }: UpdateBannerProps): JSX.Element | null {
+  const { t } = useTranslation();
   const { updateGate } = useRemoteConfig();
   const styles = useThemedStyles(createStyles);
   const [visible, setVisible] = useState(false);
@@ -90,19 +92,19 @@ export function UpdateBanner({
 
   return (
     <View style={styles.banner} accessibilityLiveRegion="polite">
-      <Text style={styles.title}>A new version is available</Text>
-      <Text style={styles.body}>Update for the latest features and fixes.</Text>
+      <Text style={styles.title}>{t('updateBanner.title')}</Text>
+      <Text style={styles.body}>{t('updateBanner.body')}</Text>
       <View style={styles.actions}>
         {storeUrl !== null ? (
           <Button
-            title="Update"
-            accessibilityHint="Opens the app store"
+            title={t('updateBanner.update')}
+            accessibilityHint={t('updateBanner.updateHint')}
             onPress={() => openStoreUrl(storeUrl)}
           />
         ) : null}
         <Button
-          title="Not now"
-          accessibilityLabel="Dismiss update banner"
+          title={t('updateBanner.dismiss')}
+          accessibilityLabel={t('updateBanner.dismissA11y')}
           onPress={() => setVisible(false)}
         />
       </View>

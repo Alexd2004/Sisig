@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '@sisig/i18n';
 import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { DISABLED_OPACITY, MIN_TOUCH_TARGET } from '../a11y';
 import { Text } from '../Text';
@@ -40,6 +41,7 @@ export function Checkbox({
   style,
   testID,
 }: CheckboxProps): JSX.Element {
+  const { t } = useTranslation('ui');
   const styles = useThemedStyles(createStyles);
   const invalid = error !== undefined && error !== '';
   const spokenLabel = accessibilityLabel ?? (typeof label === 'string' ? label : '');
@@ -49,7 +51,9 @@ export function Checkbox({
       <Pressable
         testID={testID}
         accessibilityRole="checkbox"
-        accessibilityLabel={invalid ? `${spokenLabel}. Error: ${error}` : spokenLabel}
+        accessibilityLabel={
+          invalid ? t('form.withError', { label: spokenLabel, error }) : spokenLabel
+        }
         accessibilityHint={accessibilityHint}
         accessibilityState={{ checked, disabled }}
         disabled={disabled}

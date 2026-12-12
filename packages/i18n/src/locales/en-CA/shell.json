@@ -1,0 +1,163 @@
+{
+  "nav": {
+    "tabs": {
+      "home": { "title": "Home", "a11y": "Home tab" },
+      "order": { "title": "Order", "a11y": "Order tab" },
+      "rewards": { "title": "Rewards", "a11y": "Rewards tab" },
+      "code": { "title": "Code", "a11y": "Code tab" },
+      "more": { "title": "More", "a11y": "More tab" }
+    },
+    "headers": {
+      "home": "Sisig Eh!",
+      "order": "Place an Order",
+      "rewards": "My Points",
+      "code": "My Code",
+      "more": "More",
+      "redeem": "Redeem",
+      "item": "Item"
+    },
+    "auth": {
+      "welcome": "Welcome",
+      "login": "Log in",
+      "signUp": "Sign up",
+      "verifyEmail": "Verify email",
+      "resetPassword": "Reset password"
+    }
+  },
+  "signInRequired": {
+    "button": "Sign in",
+    "rewards": {
+      "title": "My Points",
+      "prompt": "Sign in to see your points and redeem rewards."
+    },
+    "code": {
+      "title": "My Code",
+      "prompt": "Sign in to show your counter code."
+    }
+  },
+  "forcedUpdate": {
+    "title": "Update required",
+    "body": "This version of the app is no longer supported. Please update to keep ordering and earning rewards.",
+    "button": "Update now",
+    "hint": "Opens the app store"
+  },
+  "updateBanner": {
+    "title": "A new version is available",
+    "body": "Update for the latest features and fixes.",
+    "update": "Update",
+    "updateHint": "Opens the app store",
+    "dismiss": "Not now",
+    "dismissA11y": "Dismiss update banner"
+  },
+  "featurePaused": {
+    "orderingTitle": "Ordering is paused",
+    "ordering": "Online ordering is paused right now. Please try again later or order at the counter.",
+    "receiptScan": "Receipt scanning is paused right now. Please try again later."
+  },
+  "placeholder": {
+    "welcome": {
+      "title": "Welcome to Sisig Eh!",
+      "note": "Placeholder. The real welcome screen is built in AUTH-01 to AUTH-03.",
+      "login": "Log in",
+      "signUp": "Sign up",
+      "guest": "Continue as guest"
+    },
+    "login": {
+      "title": "Log in",
+      "note": "Placeholder. The login form is built in AUTH-01 to AUTH-03."
+    },
+    "signUp": {
+      "title": "Sign up",
+      "note": "Placeholder. The sign-up form is built in AUTH-01 to AUTH-03."
+    },
+    "verifyEmail": {
+      "title": "Verify email",
+      "note": "Placeholder. The email verification step is built in AUTH-01 to AUTH-03."
+    },
+    "resetPassword": {
+      "title": "Reset password",
+      "note": "Placeholder. The password reset flow is built in AUTH-01 to AUTH-03."
+    },
+    "redeem": {
+      "title": "Confirm redemption",
+      "note": "Placeholder. The redeem confirmation screen is built in a later ticket."
+    },
+    "item": {
+      "title": "Item detail",
+      "note": "Placeholder for menu item {{id}}. The real item screen is built in a later ticket."
+    }
+  },
+  "home": {
+    "title": "Welcome to Sisig Eh!",
+    "description": "Browse our menu, order food, and earn loyalty points",
+    "specialsTitle": "Today's Specials",
+    "specialsSample": "Spicy Sisig Bowl - 20% off",
+    "pointsTitle": "Your Points",
+    "pointsBalance": "You have {{points}}",
+    "pointsHint": "Tap Rewards to see details",
+    "quickLinksTitle": "Quick Links",
+    "quickLinks": {
+      "menu": "• Browse Menu",
+      "track": "• Track Your Order",
+      "redeem": "• Redeem Points"
+    }
+  },
+  "order": {
+    "title": "Place an Order",
+    "add": "Add",
+    "cartTotal": "Cart Total: {{total}}",
+    "checkout": "Checkout",
+    "samples": {
+      "burger": "Classic Burger",
+      "sisigBowl": "Sisig Bowl",
+      "fries": "Sweet Potato Fries"
+    }
+  },
+  "rewards": {
+    "pointsLabel": "Your Points",
+    "pointsSubtext": "Earn points on every order",
+    "available": "Available Rewards",
+    "redeem": "Redeem",
+    "samples": {
+      "drink": "Free Drink",
+      "combo": "Burger Combo",
+      "discount": "$10 Discount"
+    },
+    "howTitle": "How It Works",
+    "howBody": "• Earn 1 point per $1 spent\n• Redeem for free items and discounts\n• Points never expire"
+  },
+  "code": {
+    "title": "Your Counter Code",
+    "description": "Show this code at the counter for rewards and order tracking",
+    "qr": "📱 QR CODE",
+    "qrSubtext": "Your unique customer code",
+    "locked": "🔒 Sign in to view your code",
+    "signIn": "Sign In",
+    "aboutTitle": "About Your Code",
+    "aboutBody": "Your unique code identifies you as a customer in our system. Use it to:",
+    "features": {
+      "track": "✓ Track your orders in real-time",
+      "earn": "✓ Earn loyalty points automatically",
+      "redeem": "✓ Redeem rewards at the counter",
+      "offers": "✓ Receive special offers"
+    },
+    "show": "Show Code",
+    "hide": "Hide Code"
+  },
+  "more": {
+    "title": "Menu",
+    "items": {
+      "orderHistory": "Order History",
+      "profile": "My Profile",
+      "locations": "Locations",
+      "about": "About",
+      "help": "Help & Support",
+      "settings": "Settings"
+    },
+    "signIn": "Sign In",
+    "signOut": "Sign Out",
+    "footer": "Sisig Eh! Mobile App",
+    "version": "Version {{version}}",
+    "copyright": "© 2024 Sisig. All rights reserved."
+  }
+}

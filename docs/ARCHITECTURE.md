@@ -12,14 +12,15 @@ This guide explains how the Sisig Eh! rewards app fits together: the apps and pa
 4. [PLAT-02: Navigation Architecture](#plat-02-navigation-architecture)
 5. [PLAT-03: Session and Data Layer](#plat-03-session-and-data-layer)
 6. [PLAT-06: Remote Config and Forced Update](#plat-06-remote-config-and-forced-update)
-7. [THEME-01: Design System](#theme-01-design-system)
-8. [Claude Integration](#claude-integration)
-9. [Integration Points](#integration-points)
-10. [Development Workflow](#development-workflow)
-11. [Deployment Strategy](#deployment-strategy)
-12. [Summary of Key Decisions](#summary-of-key-decisions)
-13. [Next Steps](#next-steps)
-14. [Related Documents](#related-documents)
+7. [PLAT-09: Internationalisation and Formatting](#plat-09-internationalisation-and-formatting)
+8. [THEME-01: Design System](#theme-01-design-system)
+9. [Claude Integration](#claude-integration)
+10. [Integration Points](#integration-points)
+11. [Development Workflow](#development-workflow)
+12. [Deployment Strategy](#deployment-strategy)
+13. [Summary of Key Decisions](#summary-of-key-decisions)
+14. [Next Steps](#next-steps)
+15. [Related Documents](#related-documents)
 
 ---
 
@@ -32,6 +33,7 @@ Sisig is a mobile-first rewards and ordering app. The repository is a pnpm works
 | Mobile app | `apps/mobile` | Expo SDK 51 (React Native 0.74, React 18.2), Expo Router 3, TypeScript strict mode. Runs as a development build (a "dev client": a debug build of the app with Expo's developer tools). Expo Go is not supported. |
 | Admin app | `apps/admin` | A `package.json` only. Every script echoes a placeholder message. The scaffold is planned (ADM-01). [ADR 0001](adr/0001-admin-web-framework.md) proposes a Vite + React SPA on Vercel, pending the owner's acceptance (added in ADM-05). |
 | `@sisig/ui` | `packages/ui` | Brand tokens, Tamagui config, theme hooks, the core UI kit (THEME-02), and overlays and feedback states (Sheet, Dialog, Toast, skeletons, empty/error states; THEME-04). |
+| `@sisig/i18n` | `packages/i18n` | Translations (i18next, one JSON file per namespace), the en-XA pseudo-locale, and the price, points, date and pickup-time formatters. Added in PLAT-09. |
 | `@sisig/api` | `packages/api` | Supabase client factory, error normalisation, QueryClient factory, query keys, persistence allowlist, menu query hooks, order and redeem mutations, generated database types. |
 | `@sisig/claude` | `packages/claude` | A wrapper around `@anthropic-ai/sdk` plus helper functions. No screen calls it yet (see [Claude Integration](#claude-integration)). |
 | `@sisig/config` | `packages/config` | Shared `tsconfig.json`, ESLint and Prettier config. |
@@ -47,6 +49,7 @@ flowchart LR
   end
   subgraph pkgs["packages/"]
     ui["@sisig/ui"]
+    i18n["@sisig/i18n"]
     api["@sisig/api"]
     claude["@sisig/claude"]
     config["@sisig/config"]
@@ -60,6 +63,8 @@ flowchart LR
   anthropic["Claude API"]
 
   mobile --> ui
+  mobile --> i18n
+  ui --> i18n
   mobile --> api
   mobile --> claude
   admin -.-> config
@@ -81,9 +86,10 @@ Solid arrows are calls the app makes on `main`. Dotted arrows are code that exis
 
 | Workspace | Build script | Workspace dependencies |
 |-----------|--------------|------------------------|
-| `@sisig/mobile` | none (Turborepo skips it; CI bundles it with `expo export`, and release builds are planned, DEVOPS-04) | `@sisig/ui`, `@sisig/api`, `@sisig/claude`; `@sisig/config` (dev) |
+| `@sisig/mobile` | none (Turborepo skips it; CI bundles it with `expo export`, and release builds are planned, DEVOPS-04) | `@sisig/ui`, `@sisig/i18n`, `@sisig/api`, `@sisig/claude`; `@sisig/config` (dev) |
 | `@sisig/admin` | echo placeholder | `@sisig/config` (dev) |
-| `@sisig/ui` | `tsc` to `dist/` | `@sisig/config` (dev) |
+| `@sisig/ui` | `tsc` to `dist/` | `@sisig/i18n`; `@sisig/config` (dev) |
+| `@sisig/i18n` | `tsc` to `dist/` (copies the JSON resources) | `@sisig/config` (dev) |
 | `@sisig/api` | `tsc` to `dist/` | `@sisig/config` (dev) |
 | `@sisig/claude` | `tsc` to `dist/` | `@sisig/config` (dev) |
 | `@sisig/config` | none | none |
@@ -93,6 +99,7 @@ flowchart LR
   mobile["@sisig/mobile"]
   admin["@sisig/admin"]
   ui["@sisig/ui"]
+  i18n["@sisig/i18n"]
   api["@sisig/api"]
   claude["@sisig/claude"]
   config["@sisig/config<br/>no build step"]
@@ -100,8 +107,11 @@ flowchart LR
   supabasejs["@supabase/supabase-js"]
   tanstack["@tanstack/react-query"]
   sdk["@anthropic-ai/sdk ^0.24"]
+  i18next["i18next 25, react-i18next 15"]
 
   mobile --> ui
+  mobile --> i18n
+  ui --> i18n
   mobile --> api
   mobile --> claude
   mobile -.->|dev| config
@@ -113,6 +123,7 @@ flowchart LR
   api --> supabasejs
   api --> tanstack
   claude --> sdk
+  i18n --> i18next
 ```
 
 Workspace dependencies come from each `package.json`. Solid arrows are runtime dependencies; dotted arrows are dev dependencies. The bottom row shows the main third-party library behind each package.
@@ -135,7 +146,7 @@ The `^...` suffix selects every workspace the mobile app depends on, but not the
 flowchart TB
   cmd["pnpm turbo run build<br/>--filter='@sisig/mobile^...'"]
   cfg["@sisig/config<br/>no build script, nothing to run"]
-  tsc["tsc runs in parallel:<br/>@sisig/ui, @sisig/api, @sisig/claude"]
+  tsc["tsc: @sisig/i18n first, then<br/>@sisig/ui, @sisig/api, @sisig/claude in parallel"]
   dist["packages/*/dist<br/>index.js and .d.ts files"]
   metro["Metro, Jest and tsc in apps/mobile<br/>resolve @sisig/* through main and exports"]
   run["expo start --dev-client<br/>or expo export in CI"]
@@ -147,7 +158,7 @@ flowchart TB
   metro --> run
 ```
 
-The three package builds only depend on `@sisig/config`, so they run side by side. The app reads their `dist/` output, so a stale `dist/` means stale code on the device.
+`@sisig/ui` depends on `@sisig/i18n` (since PLAT-09), so Turborepo builds i18n first; the other builds run side by side. The app reads their `dist/` output, so a stale `dist/` means stale code on the device.
 
 ---
 
@@ -483,6 +494,30 @@ flowchart TB
 
 ---
 
+## PLAT-09: Internationalisation and Formatting
+
+Added in PLAT-09. English (en-CA) is the only shipped language for v1, but every user-facing string in the shared UI kit and the app shell comes from translation files, so adding French later needs resource files and one registration entry, not component code changes. Full details: [packages/i18n/README.md](../packages/i18n/README.md).
+
+| Piece | Where | Role |
+|---|---|---|
+| i18next instance | `packages/i18n/src/instance.ts` | The only i18next copy. Bundled resources, so init is synchronous; `setAppLocale()` switches language |
+| Resource files | `packages/i18n/src/locales/<locale>/{ui,shell}.json` | `ui`: shared components. `shell`: tabs, headers, shell components and screens |
+| Formatters | `packages/i18n/src/format.ts`, `useFormat()` | Prices (CAD), points, dates and pickup times. Default locale en-CA, time zone America/Edmonton |
+| Pseudo-locale | `packages/i18n/src/pseudo.ts` | `en-XA`, generated from en-CA: accented, ~40% longer, bracketed |
+| Locale selection | `apps/mobile/src/i18n/app-locale.ts` | At startup: `EXPO_PUBLIC_LOCALE` (dev builds), else the first device locale with resources (expo-localization), else en-CA |
+| Lint | `apps/mobile/.eslintrc.js` | `react/jsx-no-literals` and a text-prop rule fail on raw strings in JSX in `app/` and `src/` |
+
+Rules:
+
+- Write no user-facing text in `apps/mobile` JSX; add it to `shell.json` and call `t()`. Values go in as interpolation (`{{total}}`), never by joining strings.
+- Format money, points, dates and times only through `@sisig/i18n` (or `useFormat()` in components). Dates and times show the store's time zone, not the device's.
+- Server-authored text (announcements, a custom paused message) is shown as written. The four AI demo screens are excluded from the lint rule with a `TODO(PLAT-09)` until the AI feature is scoped.
+- Hermes (RN 0.74) has no `Intl.PluralRules` or `NumberFormat.formatToParts`; the formatters avoid them and pickup times set the hour cycle explicitly. A second language with different plural rules needs a PluralRules polyfill (see the package README).
+
+To add a language: add `packages/i18n/src/locales/<tag>/` with one JSON file per namespace, and register it in `packages/i18n/src/locales/index.ts` (a test fails if you forget). No component code changes. Check the language's plural rules (Hermes needs a PluralRules polyfill for French) and clock (`hourCycleFor`); the package README has the checklist. The device language then selects it.
+
+---
+
 ## THEME-01: Design System
 
 ### Design Philosophy
@@ -620,7 +655,7 @@ Feature screens (and admin via THEME-07) build on these primitives from `@sisig/
 
 **Haptics:** primary `Button` presses call `useHaptics().impactLight()`, and THEME-04 toasts call `notificationSuccess()` / `notificationError()`. Without a `HapticsProvider` every method is a no-op, so the kit needs no native module. UXQ-08 added the real implementation (expo-haptics, mounted in `app/_layout.tsx`), `selection()` and `notificationWarning()`, and `useHaptics().play(event)` with the conventions table. Screens use `play()`; the primitives are for kit components (a grep test checks the app). See [HAPTICS.md](HAPTICS.md).
 
-**Formatting:** `formatPoints` (`1250` -> `'1,250 pts'`) and `formatPrice` (integer cents, `1499` -> `'$14.99'`, en-CA/CAD) live in `packages/ui/src/format/format.ts` until PLAT-09 centralises formatters.
+**Formatting:** `formatPoints` (`1250` -> `'1,250 pts'`) and `formatPrice` (integer cents, `1499` -> `'$14.99'`, en-CA/CAD) moved to `@sisig/i18n` in PLAT-09 (see [PLAT-09](#plat-09-internationalisation-and-formatting)). `@sisig/ui` re-exports them, and `Price`, `Points`, `FormField` and `Checkbox` take their text from the `ui` namespace.
 
 **Safe area:** `react-native-safe-area-context` is a peer dependency of `@sisig/ui` (already in the dev client). expo-router's root provides the `SafeAreaProvider`.
 

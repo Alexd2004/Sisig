@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { useTranslation } from '@sisig/i18n';
 import { AppThemeProvider } from '../src/components/AppThemeProvider';
 import { ForcedUpdateScreen } from '../src/components/ForcedUpdateScreen';
 import { AppHapticsProvider } from '../src/haptics/AppHapticsProvider';
@@ -13,8 +14,12 @@ import { createSupabaseSessionSource } from '../src/session/supabase-source';
 import { persistOptions } from '../src/lib/query-persistence';
 import { queryClient, supabase } from '../src/lib/supabase';
 import { resolveAuthRedirect } from '../src/navigation/auth-gate';
+import { initAppLocale } from '../src/i18n/app-locale';
 
 SplashScreen.preventAutoHideAsync();
+
+// Pick the language before the first render (PLAT-09). Resources are bundled, so this is synchronous.
+initAppLocale();
 
 // Created once for the app's lifetime, so SessionProvider subscribes to Supabase once.
 const sessionSource = createSupabaseSessionSource(supabase, queryClient);
@@ -36,6 +41,7 @@ export default function RootLayout(): JSX.Element {
 }
 
 function RootNavigator(): JSX.Element | null {
+  const { t } = useTranslation();
   const { status } = useSession();
   const segments = useSegments();
   const params = useGlobalSearchParams();
@@ -98,11 +104,11 @@ function RootNavigator(): JSX.Element | null {
       <Stack.Screen name="(auth)" options={{ animation: 'none' }} />
       <Stack.Screen
         name="redeem-confirm"
-        options={{ presentation: 'modal', headerShown: true, title: 'Redeem' }}
+        options={{ presentation: 'modal', headerShown: true, title: t('nav.headers.redeem') }}
       />
       <Stack.Screen
         name="item/[id]"
-        options={{ presentation: 'modal', headerShown: true, title: 'Item' }}
+        options={{ presentation: 'modal', headerShown: true, title: t('nav.headers.item') }}
       />
     </Stack>
   );

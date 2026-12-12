@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { useTranslation } from '@sisig/i18n';
 import { Button, Text, useThemedStyles, type AppColors } from '@sisig/ui';
 import { openStoreUrl } from '../config/store-link';
 
@@ -37,20 +38,18 @@ const createStyles = (c: AppColors) =>
  * the installed version is below the minimum, so there is nothing to dismiss or go back to.
  */
 export function ForcedUpdateScreen({ storeUrl }: ForcedUpdateScreenProps): JSX.Element {
+  const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
 
   return (
     <View style={styles.container}>
       <Text style={styles.title} accessibilityRole="header">
-        Update required
+        {t('forcedUpdate.title')}
       </Text>
-      <Text style={styles.body}>
-        This version of the app is no longer supported. Please update to keep ordering and earning
-        rewards.
-      </Text>
+      <Text style={styles.body}>{t('forcedUpdate.body')}</Text>
       <Button
-        title="Update now"
-        accessibilityHint="Opens the app store"
+        title={t('forcedUpdate.button')}
+        accessibilityHint={t('forcedUpdate.hint')}
         onPress={() => openStoreUrl(storeUrl)}
         style={styles.button}
       />

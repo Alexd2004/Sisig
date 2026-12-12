@@ -2,19 +2,23 @@ import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
+import { useTranslation } from '@sisig/i18n';
 import { Text, useAppColors, useThemedStyles, type AppColors } from '@sisig/ui';
 import { useSession } from '../../../src/session/session';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
+// Labels are translation keys in the shell namespace.
 const MENU_ITEMS = [
-  { icon: 'history', label: 'Order History', screen: 'order-history' },
-  { icon: 'account', label: 'My Profile', screen: 'profile' },
-  { icon: 'map-marker', label: 'Locations', screen: 'locations' },
-  { icon: 'information', label: 'About', screen: 'about' },
-  { icon: 'help-circle', label: 'Help & Support', screen: 'help' },
-  { icon: 'cog', label: 'Settings', screen: 'settings' },
-];
+  { icon: 'history', labelKey: 'more.items.orderHistory', screen: 'order-history' },
+  { icon: 'account', labelKey: 'more.items.profile', screen: 'profile' },
+  { icon: 'map-marker', labelKey: 'more.items.locations', screen: 'locations' },
+  { icon: 'information', labelKey: 'more.items.about', screen: 'about' },
+  { icon: 'help-circle', labelKey: 'more.items.help', screen: 'help' },
+  { icon: 'cog', labelKey: 'more.items.settings', screen: 'settings' },
+] as const;
+
+const APP_VERSION = '1.0.0';
 
 const createStyles = (c: AppColors) =>
   StyleSheet.create({
@@ -88,6 +92,7 @@ function MenuItemCard({
 }
 
 export default function MoreScreen(): JSX.Element {
+  const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
   const { status, signOut } = useSession();
   const isSignedIn = status === 'signed-in';
@@ -101,21 +106,21 @@ export default function MoreScreen(): JSX.Element {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Menu</Text>
+        <Text style={styles.sectionTitle}>{t('more.title')}</Text>
       </View>
 
       {MENU_ITEMS.map((item) => (
         <MenuItemCard
           key={item.screen}
           icon={item.icon}
-          label={item.label}
+          label={t(item.labelKey)}
           onPress={() => console.log(`Navigate to ${item.screen}`)}
         />
       ))}
 
       <MenuItemCard
         icon={isSignedIn ? 'logout' : 'login'}
-        label={isSignedIn ? 'Sign Out' : 'Sign In'}
+        label={isSignedIn ? t('more.signOut') : t('more.signIn')}
         onPress={
           isSignedIn
             ? handleSignOut
@@ -124,9 +129,9 @@ export default function MoreScreen(): JSX.Element {
       />
 
       <View style={styles.footerCard}>
-        <Text style={styles.footerText}>Sisig Eh! Mobile App</Text>
-        <Text style={styles.versionText}>Version 1.0.0</Text>
-        <Text style={styles.copyrightText}>© 2024 Sisig. All rights reserved.</Text>
+        <Text style={styles.footerText}>{t('more.footer')}</Text>
+        <Text style={styles.versionText}>{t('more.version', { version: APP_VERSION })}</Text>
+        <Text style={styles.copyrightText}>{t('more.copyright')}</Text>
       </View>
     </ScrollView>
   );
