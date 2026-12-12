@@ -141,7 +141,7 @@ Details and diagrams are in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#pl
 - **Session storage.** `src/lib/session-storage.ts` encrypts the session with AES-256-GCM. The key is in the device keystore (`expo-secure-store`) and the ciphertext is in AsyncStorage. Never write tokens to AsyncStorage directly.
 - **Session status.** `SessionProvider` (`src/session/session.tsx`) gives `useSession()`: `status` (`loading`, `signed-in`, `signed-out`) and `signOut()`. `createSupabaseSessionSource` (`src/session/supabase-source.ts`) restores the session with `getSession`, maps `onAuthStateChange` events to a status, and purges the device on every `SIGNED_OUT`.
 - **Sign-out.** `signOutAndPurge` (`src/lib/logout.ts`) signs out locally, then clears the in-memory query cache, the encrypted session entries and key, and the persisted query cache. Add any new per-user store to this function.
-- **Query cache on disk.** `src/lib/query-persistence.ts` persists only successful menu and rewards-catalogue queries, for 24 hours. Points, profile, orders and auth are never written to disk.
+- **Query cache on disk.** `src/lib/query-persistence.ts` persists only menu, rewards-catalogue and CMS content (`['cms']`, added in MORE-06) queries, for 24 hours. A query whose last refetch failed is still written while its data is under 24 hours old, so going offline does not wipe it (MORE-06). Points, profile, orders and auth are never written to disk.
 - **Data hooks.** Query keys, hooks, mutations and `normalizeError` live in `packages/api`. No screen uses the hooks yet; the screens show sample data.
 
 ## Remote Config, Kill Switches and Forced Update

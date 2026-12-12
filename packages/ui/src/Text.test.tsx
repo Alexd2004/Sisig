@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { brandFonts, FONT_SCALE_CAP, lightTheme } from './theme/brand';
+import { brandFonts, FONT_SCALE_CAP, lightTheme, READING_FONT_SCALE_CAP } from './theme/brand';
 import { Text } from './Text';
 import { TextInput } from './TextInput';
 import { renderWithTheme } from './test-utils';
@@ -20,6 +20,22 @@ describe('Text and TextInput font scaling cap', () => {
   it('keeps a stricter caller limit', () => {
     const { getByText } = renderWithTheme(<Text maxFontSizeMultiplier={1.2}>Hello</Text>);
     expect(getByText('Hello').props.maxFontSizeMultiplier).toBe(1.2);
+  });
+
+  it('lets long-form reading text scale to READING_FONT_SCALE_CAP (200%), and no further', () => {
+    expect(READING_FONT_SCALE_CAP).toBe(2);
+    const { getByText } = renderWithTheme(
+      <>
+        <Text fontScale="reading">Reading</Text>
+        <Text fontScale="reading" maxFontSizeMultiplier={5}>
+          Clamped
+        </Text>
+        <Text fontScale="interface">Interface</Text>
+      </>
+    );
+    expect(getByText('Reading').props.maxFontSizeMultiplier).toBe(READING_FONT_SCALE_CAP);
+    expect(getByText('Clamped').props.maxFontSizeMultiplier).toBe(READING_FONT_SCALE_CAP);
+    expect(getByText('Interface').props.maxFontSizeMultiplier).toBe(FONT_SCALE_CAP);
   });
 
   it('applies the same cap to TextInput', () => {

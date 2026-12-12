@@ -31,6 +31,13 @@ export const keys = {
     // config in its own AsyncStorage key, which outlives logout and the 24h cache maxAge.
     app: () => ['config', 'app'] as const,
   },
+  cms: {
+    // CMS content (MORE-06): published pages, legal documents and FAQ. Public, so persisted.
+    all: () => ['cms'] as const,
+    page: (slug: string, locale: string) => ['cms', 'page', slug, locale] as const,
+    legal: (docType: string, locale: string) => ['cms', 'legal', docType, locale] as const,
+    collection: (kind: string, locale: string) => ['cms', 'collection', kind, locale] as const,
+  },
   profile: {
     all: () => ['profile'] as const,
     me: () => ['profile', 'me'] as const,
@@ -41,12 +48,14 @@ export const keys = {
 /**
  * Allowlist of query-key prefixes that may be written to disk (no personal data).
  * A query is persisted only if its key starts with one of these prefixes:
- * ['menu'] covers every menu query, ['loyalty', 'rewards'] only the rewards catalogue.
+ * ['menu'] covers every menu query, ['loyalty', 'rewards'] only the rewards catalogue,
+ * ['cms'] the published CMS pages, legal documents and FAQ (MORE-06).
  * Loyalty points, profile, orders and auth are never persisted.
  */
 export const persistedQueryKeyPrefixes: readonly (readonly unknown[])[] = [
   keys.menu.all(),
   keys.loyalty.rewards(),
+  keys.cms.all(),
 ];
 
 export function shouldPersistQuery(queryKey: readonly unknown[]): boolean {
