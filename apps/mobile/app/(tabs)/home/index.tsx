@@ -53,7 +53,7 @@ export default function HomeScreen(): JSX.Element {
   const styles = useThemedStyles(createStyles);
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={styles.container} testID="home-screen">
       <UpdateBanner />
       <AnnouncementBanner />
       <View style={styles.section}>

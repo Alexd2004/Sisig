@@ -119,6 +119,22 @@ jobs:
       - name: Lint database schema
         run: pnpm db:lint
 
+      # QA-01: Edge Function integration tests (supabase/functions/**/integration_test.ts)
+      # call the handlers against this job's local Supabase (real Auth and the
+      # access-token hook). The unit tests run in edge-functions.yml, not here.
+      - uses: denoland/setup-deno@v1
+        with:
+          deno-version: v2.x
+
+      - name: Run Edge Function integration tests
+        run: |
+          eval "$(supabase status -o env \
+            --override-name api.url=SUPABASE_URL \
+            --override-name auth.anon_key=SUPABASE_ANON_KEY \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY)"
+          export SUPABASE_URL SUPABASE_ANON_KEY SUPABASE_SERVICE_ROLE_KEY
+          SISIG_SUPABASE_INTEGRATION=1 deno test --allow-net --allow-env --no-config 'supabase/functions/**/integration_test.ts'
+
   # TypeScript types drift check
   types-drift:
     runs-on: ubuntu-latest

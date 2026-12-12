@@ -1,0 +1,272 @@
+# Added in QA-01. End-to-end tests: Maestro on the Android emulator and the iOS
+# simulator, and Playwright for the admin web app. See docs/TESTING.md.
+#
+# Not a required check. It runs nightly, on demand, and on pull requests that
+# change the E2E tests or this workflow. Native builds take 20-40 minutes, so it
+# does not run on every PR.
+name: E2E
+
+on:
+  schedule:
+    # 08:00 UTC nightly (night in North America).
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/e2e.yml
+      - apps/mobile/.maestro/**
+      - apps/admin/e2e/**
+      - apps/admin/playwright.config.ts
+
+concurrency:
+  # The event name keeps a manual run and the nightly run on main from cancelling each other.
+  group: e2e-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The CLI release zip and its sha256, from the GitHub release's asset digest.
+  # Bump both together. Get the digest with:
+  #   gh api repos/mobile-dev-inc/maestro/releases/tags/cli-<version> --jq '.assets[] | select(.name=="maestro.zip") | .digest'
+  MAESTRO_VERSION: 2.13.0
+  MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
+  # The app throws at startup without these. 127.0.0.1 is the device itself on
+  # both the emulator and the simulator, so every backend call fails fast and
+  # the flows only assert UI that renders without data. The key is a plain,
+  # low-entropy word (not JWT-shaped) so gitleaks and the secret greps ignore it.
+  EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: placeholder
+
+jobs:
+  maestro-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # pnpm's isolated node_modules hides react-native's own dependencies (such
+    # as @react-native/gradle-plugin) from the native build scripts, which
+    # resolve them with plain `node` from the native project folder. NODE_PATH
+    # points that fallback at pnpm's hoisted store.
+    env:
+      NODE_PATH: ${{ github.workspace }}/node_modules/.pnpm/node_modules
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v2
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace dependencies of the mobile app
+        run: pnpm turbo run build --filter='@sisig/mobile^...'
+
+      - name: Generate the native Android project
+        run: pnpm -F @sisig/mobile exec expo prebuild --platform android --no-install
+
+      # Release embeds the JS bundle, so no Metro server is needed and the dev
+      # client stays inactive. The prebuild template signs release builds with
+      # the debug keystore. x86_64 only: the emulator's ABI.
+      - name: Build release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-cli"
+          echo "$RUNNER_TEMP/maestro-cli/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The runner executes each line of `script` as its own shell, so the
+      # install and the test run are chained on one line.
+      - name: Run Maestro flows on the Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk && maestro test apps/mobile/.maestro --format junit --output maestro-android.xml
+
+      - name: Upload Maestro results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-android
+          path: |
+            maestro-android.xml
+            ~/.maestro/tests
+          if-no-files-found: ignore
+
+  maestro-ios:
+    runs-on: macos-15
+    timeout-minutes: 75
+    # pnpm's isolated node_modules hides react-native's own dependencies (such
+    # as @react-native/gradle-plugin) from the native build scripts, which
+    # resolve them with plain `node` from the native project folder. NODE_PATH
+    # points that fallback at pnpm's hoisted store.
+    env:
+      NODE_PATH: ${{ github.workspace }}/node_modules/.pnpm/node_modules
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v2
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: pnpm
+
+      # Maestro's CLI runs on the JVM.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # React Native 0.74 does not build with Xcode 16.3 and later, so use the
+      # newest Xcode below 16.3 that the runner image has.
+      - name: Select Xcode
+        run: |
+          for version in 16.2 16.1 16.0; do
+            if [ -d "/Applications/Xcode_${version}.app" ]; then
+              sudo xcode-select -s "/Applications/Xcode_${version}.app"
+              echo "Using Xcode ${version}"
+              exit 0
+            fi
+          done
+          echo "No Xcode 16.0-16.2 on this runner image:"
+          ls -d /Applications/Xcode*
+          exit 1
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace dependencies of the mobile app
+        run: pnpm turbo run build --filter='@sisig/mobile^...'
+
+      - name: Generate the native iOS project (runs pod install)
+        run: pnpm -F @sisig/mobile exec expo prebuild --platform ios
+
+      # A dedicated device on the selected Xcode's runtime, so the build destination and
+      # the booted simulator are the same device.
+      - name: Create and boot the simulator
+        run: |
+          # The newest installed iOS runtime that this Xcode's SDK can run
+          # (the image does not always ship the runtime matching the SDK).
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          xcrun simctl list runtimes
+          runtime=$(xcrun simctl list runtimes -j \
+            | jq -r --arg sdk "$sdk" '[.runtimes[] | select(.platform == "iOS" and .isAvailable)
+                | select((.version | split(".") | map(tonumber)) <= ($sdk | split(".") | map(tonumber)))]
+                | sort_by(.version | split(".") | map(tonumber)) | last | .identifier // empty')
+          if [ -z "$runtime" ]; then
+            echo "No installed iOS simulator runtime at or below SDK $sdk"
+            exit 1
+          fi
+          echo "Simulator runtime: $runtime (SDK $sdk)"
+          udid=$(xcrun simctl create sisig-e2e "iPhone 15" "$runtime")
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+
+      # Release embeds the JS bundle (no Metro). No signing for the simulator.
+      - name: Build the app for the simulator
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          workspace=$(ls -d *.xcworkspace | head -n 1)
+          scheme=${workspace%.xcworkspace}
+          echo "APP_SCHEME=$scheme" >> "$GITHUB_ENV"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" \
+            -configuration Release -sdk iphonesimulator \
+            -destination "id=${SIM_UDID}" \
+            -derivedDataPath build ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            build | tail -n 200
+
+      - name: Install the app on the simulator
+        run: xcrun simctl install "$SIM_UDID" "apps/mobile/ios/build/Build/Products/Release-iphonesimulator/${APP_SCHEME}.app"
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-cli"
+          echo "$RUNNER_TEMP/maestro-cli/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run Maestro flows on the iOS simulator
+        run: maestro test apps/mobile/.maestro --format junit --output maestro-ios.xml
+
+      - name: Upload Maestro results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-ios
+          path: |
+            maestro-ios.xml
+            ~/.maestro/tests
+          if-no-files-found: ignore
+
+  playwright-admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v2
+        with:
+          version: 9
+
+      # Playwright needs Node 20 or later.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium for Playwright
+        run: pnpm -F @sisig/admin exec playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        run: pnpm -F @sisig/admin test:e2e
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/admin/playwright-report
+            apps/admin/test-results
+          if-no-files-found: ignore

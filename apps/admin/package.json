@@ -9,9 +9,11 @@
     "format": "echo 'Format placeholder'",
     "format:check": "echo 'Format check placeholder'",
     "typecheck": "echo 'Typecheck placeholder'",
-    "test": "echo 'Test placeholder'"
+    "test": "echo 'Test placeholder'",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "~1.66.0",
     "@sisig/config": "workspace:*",
     "typescript": "^5.3.0"
   }

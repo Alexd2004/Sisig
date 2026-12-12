@@ -134,7 +134,7 @@ These five CI jobs run on every PR into `main` and must all pass before merge:
 | Check (job) | Workflow | What it runs |
 |---|---|---|
 | `lint-and-test` | `ci.yml` | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `expo install --check`, package build, Android `expo export` |
-| `database` | `ci.yml` | Local Supabase (migrations and seed), `pnpm db:test` (pgTAP), `pnpm db:lint` |
+| `database` | `ci.yml` | Local Supabase (migrations and seed), `pnpm db:test` (pgTAP), `pnpm db:lint`, Edge Function integration tests (added in QA-01) |
 | `types-drift` | `ci.yml` | `pnpm db:types`; fails if `packages/api/src/database.types.ts` changes |
 | `secrets` | `ci.yml` | gitleaks, plus greps for JWTs, service-role key references, Anthropic keys and Supabase secret keys (`sb_secret_`) in `apps/` and `packages/` |
 | `deno-tests` | `edge-functions.yml` | `deno test`, `deno fmt --check`, `deno lint` on `supabase/functions` |
@@ -156,6 +156,8 @@ pnpm test
 ```
 
 The database checks need Docker. If you do not have it, CI runs them for you. The full list of local commands for every job is in [docs/DEVOPS-02-CI.md](docs/DEVOPS-02-CI.md#running-ci-checks-locally).
+
+Which tests to write for a change, where they go, and how to run every layer (Jest, pgTAP, Deno, Maestro, Playwright) is in [docs/TESTING.md](docs/TESTING.md) (added in QA-01).
 
 ## Mobile Development
 

@@ -60,3 +60,7 @@ packages/api/src/database.types.ts.tmp
 .sentryclirc
 google-services.json
 GoogleService-Info.plist
+
+# Playwright output (apps/admin, added in QA-01)
+apps/admin/test-results/
+apps/admin/playwright-report/

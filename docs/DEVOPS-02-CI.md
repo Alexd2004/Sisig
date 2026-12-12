@@ -15,7 +15,7 @@ flowchart LR
   subgraph CIW["ci.yml"]
     direction TB
     LT["lint-and-test<br/>lint, typecheck, Jest,<br/>expo install --check,<br/>package build, Android export"]
-    DB["database<br/>supabase start, pgTAP, db lint"]
+    DB["database<br/>supabase start, pgTAP, db lint,<br/>Deno integration tests"]
     TD["types-drift<br/>pnpm db:types, git diff"]
     SEC["secrets<br/>gitleaks, key greps"]
   end
@@ -38,8 +38,9 @@ Both workflows start on every pull request into `main` and on every push to `mai
 |---|---|---|---|
 | CI | `.github/workflows/ci.yml` | `pull_request` to `main`, `push` to `main` | `lint-and-test`, `database`, `types-drift`, `secrets` |
 | Edge Functions | `.github/workflows/edge-functions.yml` | `pull_request` to `main`, `push` to `main` | `deno-tests` |
+| E2E (added in QA-01, not required) | `.github/workflows/e2e.yml` | nightly `schedule`, `workflow_dispatch`, `pull_request` to `main` that changes the E2E tests or the workflow | `maestro-android`, `maestro-ios`, `playwright-admin` |
 
-Neither workflow has a path filter, `workflow_dispatch` or a `concurrency` group. Every PR runs every job, and a new push to a PR does not cancel the run for the previous push.
+Neither `ci.yml` nor `edge-functions.yml` has a path filter, `workflow_dispatch` or a `concurrency` group. Every PR runs every job in them, and a new push to a PR does not cancel the run for the previous push. The E2E workflow is the exception on all three counts (see [3. E2E](#3-e2e-githubworkflowse2eyml)). The test strategy behind these jobs is in [TESTING.md](./TESTING.md) (added in QA-01).
 
 ## Workflows
 
@@ -70,6 +71,7 @@ Step 9 has been in the job since the first DEVOPS-02 pipeline. PR #16 added step
 - **Timeout:** 15 minutes. **Measured duration:** 134 seconds.
 - **Steps:** checkout; `npm install -g supabase@2.122.0`; **Start Supabase:** `supabase start -x realtime` (the Realtime container is skipped), retried only on Docker registry rate limits (see [Troubleshooting](#troubleshooting)); **Wait for database:** `sleep 5` then `supabase status`; pnpm 9; Node 18 with the pnpm cache; `pnpm install --frozen-lockfile`; **Run pgTAP tests:** `pnpm db:test` (`supabase test db`, runs `supabase/tests/database/*.sql`); **Lint database schema:** `pnpm db:lint` (`supabase db lint --local --schema public,private --fail-on error`). The `extensions` schema is not linted, because pgTAP's own functions there fail lint.
 - **Database:** the Supabase CLI starts its own Postgres container in Docker. The job does not use a separate PostgreSQL service. On a fresh database, `supabase start` applies every file in `supabase/migrations/` and then `supabase/seed.sql` (the log shows "Seeding data from supabase/seed.sql..."). The pgTAP tests run against that database, and `07_locations.sql` asserts the seeded placeholder store, so a broken seed fails this job.
+- **Edge Function integration tests (added in QA-01):** after the lint step, `denoland/setup-deno@v1` (Deno `v2.x`) and **Run Edge Function integration tests**. It exports `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` from `supabase status -o env` and runs `SISIG_SUPABASE_INTEGRATION=1 deno test --allow-net --allow-env --no-config 'supabase/functions/**/integration_test.ts'`. These tests call the function handlers against the job's local Supabase (real Auth and the access-token hook). Only the integration files run here; the unit tests run in `deno-tests`, where the integration tests report as `ignored`.
 
 #### Job 3: `types-drift`
 - **Timeout:** 15 minutes. **Measured duration:** 128 seconds.
@@ -93,6 +95,30 @@ Step 9 has been in the job since the first DEVOPS-02 pipeline. PR #16 added step
 #### Job: `deno-tests`
 - **Timeout:** 10 minutes. **Measured duration:** about 7 seconds (run 42338504195, same push).
 - **Steps:** checkout; `denoland/setup-deno@v1` with Deno `v2.x`; **Run Deno tests:** `deno test --allow-all --no-config supabase/functions`; **Format check:** `deno fmt --check --no-config supabase/functions`; **Lint:** `deno lint --no-config supabase/functions`.
+
+### 3. E2E (`.github/workflows/e2e.yml`)
+
+Added in QA-01. **Not a required check.** The strategy, the flaky-test policy and how to run the tests locally are in [TESTING.md](./TESTING.md).
+
+**Triggers:** nightly at 08:00 UTC (`schedule`), by hand (Actions, E2E, Run workflow), and on pull requests into `main` that change `.github/workflows/e2e.yml`, `apps/mobile/.maestro/**`, `apps/admin/e2e/**` or `apps/admin/playwright.config.ts`. The path filter is safe here because the workflow is not required. A `concurrency` group per event and ref cancels a superseded run of the same kind.
+
+Both Maestro jobs set `NODE_PATH` to `node_modules/.pnpm/node_modules`. The generated native projects resolve packages such as `@react-native/gradle-plugin` with plain `node` from the native folder, and pnpm's isolated layout does not expose react-native's own dependencies there.
+
+The app is built with `EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` and the anon key `placeholder` (low entropy and not JWT-shaped, so gitleaks and the secret greps ignore it). On a device 127.0.0.1 is the device itself, so backend calls fail fast and the flows only check UI that renders without data.
+
+#### Job: `maestro-android`
+- **Runner:** `ubuntu-latest`. **Timeout:** 60 minutes.
+- **Steps:** checkout; pnpm 9; Node 18; JDK 17 (`actions/setup-java`); `gradle/actions/setup-gradle` (Gradle cache); `pnpm install --frozen-lockfile`; build the `@sisig/*` packages; `expo prebuild --platform android --no-install`; `./gradlew assembleRelease -PreactNativeArchitectures=x86_64` (release embeds the JS bundle, signed with the debug keystore); install the Maestro CLI (the release zip for the pinned `MAESTRO_VERSION`, checked against `MAESTRO_SHA256`); enable KVM; `reactivecircus/android-emulator-runner@v2` (API 34, `google_apis`, x86_64) installs the APK and runs `maestro test apps/mobile/.maestro`; uploads the JUnit report and `~/.maestro/tests` (screenshots and logs) as the `maestro-android` artifact.
+
+#### Job: `maestro-ios`
+- **Runner:** `macos-15` (GitHub no longer offers `macos-14`). **Timeout:** 75 minutes.
+- **Steps:** checkout; pnpm 9; Node 18; JDK 17 (for the Maestro CLI); select the newest of Xcode 16.2, 16.1 or 16.0 on the image (React Native 0.74 does not build with Xcode 16.3 and later); install; build the packages; `expo prebuild --platform ios` (runs `pod install`); create and boot an `iPhone 15` simulator on the newest installed iOS runtime that this Xcode's simulator SDK can run (the image doesn't always ship the matching runtime); `xcodebuild` Release for that simulator with signing off; `simctl install`; install Maestro; `maestro test apps/mobile/.maestro`; uploads the `maestro-ios` artifact.
+
+#### Job: `playwright-admin`
+- **Runner:** `ubuntu-latest`. **Timeout:** 15 minutes.
+- **Steps:** checkout; pnpm 9; Node 20 (Playwright needs 20 or later); install; `playwright install --with-deps chromium`; `pnpm -F @sisig/admin test:e2e`; uploads the HTML report and traces as `playwright-report`. Until ADM-01 builds the admin app, the only spec is a harness smoke test.
+
+**Failures:** GitHub emails a failed scheduled run only to the person who last changed the `cron` line, so check the Actions tab. Triage follows [TESTING.md](./TESTING.md#flaky-tests).
 
 ### Removed: `required-status-checks.yml`
 
@@ -139,6 +165,8 @@ The database jobs need Docker, and the first `pnpm db:start` pulls the Supabase 
    pnpm db:test
    pnpm db:lint
    ```
+
+   Then the Edge Function integration tests (Deno 2 required; added in QA-01). The command is in [TESTING.md](./TESTING.md#edge-functions).
 
 3. `types-drift` (Docker required). `git diff --exit-code` exits 1 when the regenerated file differs; commit it if so:
 
@@ -267,7 +295,10 @@ CI tests migrations on a throwaway local database only. Nothing applies them to 
 - **Behavioural RLS coverage is partial.** `supabase/tests/database/` has 11 files. `01_init.sql` and `02_identity.sql` are structural: they check that tables, columns, functions, constraints and policy names exist. The other nine also run statements and assert the results, and five of them (`03`, `06`, `09`, `10`, `11`) switch roles with `set local role` to test RLS as `anon`, `authenticated` or `service_role`. Behavioural RLS tests for every table belong to DATA-08.
 - **The `db lint` gate found real problems on its first run.** On commit 45398aa the `database` job failed on `public.set_user_role`, which raised the invalid error code `PERM` (fixed by forward-only migration `20261029120000_fix_set_user_role_error_codes.sql`). The same run reported nine findings from pgTAP's own functions in the `extensions` schema, so the lint covers `public,private` only.
 - **No affected-only runs.** Turborepo runs every task on every PR.
-- **No `concurrency` group.** Pushing twice to a PR runs both CI runs to the end.
+- **No `concurrency` group** in `ci.yml` and `edge-functions.yml`. Pushing twice to a PR runs both CI runs to the end.
+- **E2E is nightly and optional (QA-01).** A change that breaks a Maestro or Playwright flow merges green and shows up in the next nightly run, unless it touches the E2E files.
+- **The Deno integration step depends on deno.land (QA-01).** It downloads Deno and the `std` modules on every `database` run, so a deno.land outage fails that required job. `deno-tests` already had this dependency.
+- **Playwright needs Node 20 (QA-01).** `@playwright/test` declares `node >=20`, so the Node 18 jobs log an "Unsupported engine" warning on install (pnpm does not enforce engines here). Only `playwright-admin` runs Playwright, on Node 20. Do not turn on `engine-strict` before CI moves off Node 18.
 - **CI runs Node 18,** which reached end of life in April 2025. Upgrading is a separate change. Since DEVOPS-08, Renovate lists the Node major on its Dependency Dashboard for approval.
 - **Action versions are behind.** GitHub warns that `actions/checkout@v4`, `actions/setup-node@v4` and `pnpm/action-setup@v2` target Node.js 20, which is deprecated on its runners, and runs them on Node.js 24 instead. Since DEVOPS-08, Renovate's weekly `GitHub Actions` group proposes the new versions (see [DEPENDENCY-UPDATES.md](./DEPENDENCY-UPDATES.md)).
 - **Renovate automerge (added in DEVOPS-08).** Renovate automerges patch updates of dev dependencies, and only when every check that reported on the PR is green (today all five run on every PR; Renovate never automerges a commit with no checks). It merges the PR itself (`platformAutomerge: false`), so it does not need branch protection to wait for CI. A check that never starts is invisible to Renovate; branch protection requiring the five checks (DEVOPS-03) makes GitHub block that merge. Details: [DEPENDENCY-UPDATES.md](./DEPENDENCY-UPDATES.md#why-automerge-only-merges-on-green-ci).
@@ -299,6 +330,8 @@ If `main` itself has drifted, do not push to `main`. Open a PR with the fix:
 
 - [.github/workflows/ci.yml](../.github/workflows/ci.yml): CI workflow definition
 - [.github/workflows/edge-functions.yml](../.github/workflows/edge-functions.yml): Deno tests
+- [.github/workflows/e2e.yml](../.github/workflows/e2e.yml): nightly E2E (added in QA-01)
+- [TESTING.md](./TESTING.md): test strategy (added in QA-01)
 - [CONTRIBUTING.md](../CONTRIBUTING.md): branching, commits, PR process, required checks
 - [docs/LOCAL-DEVELOPMENT.md](./LOCAL-DEVELOPMENT.md): running the app locally
 - [docs/SUPABASE.md](./SUPABASE.md): the hosted project and applying migrations
