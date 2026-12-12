@@ -1,0 +1,101 @@
+# Bug report form. Added in QA-04.
+# Jira is the source of truth for bugs; this form mirrors the Jira bug fields
+# so a GitHub bug can be copied to Jira at triage. See docs/QA.md.
+name: Bug report
+description: Report a bug in the mobile app, the admin app or the backend.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Severity levels and the triage process are in [docs/QA.md](https://github.com/Alexd2004/Sisig/blob/main/docs/QA.md).
+
+        **This repository is public.** Do not file security problems or bugs that expose one account's data to another here: report them to the team in Jira. Never paste passwords, tokens or customer personal data into an issue.
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: App version and build number, or the commit SHA for a dev build. For admin, the URL and commit.
+      placeholder: e.g. 1.0.0 (12), or commit 5fc255c
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - iOS app
+        - Android app
+        - Admin web
+        - Backend (database or Edge Function)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and OS
+      description: Device model and OS version. For admin, add the browser and its version.
+      placeholder: e.g. Pixel 8 emulator, Android 14 (API 34)
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Account role
+      options:
+        - Customer
+        - Staff
+        - Admin
+        - Owner
+        - Signed out
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - Hosted dev project
+        - Local stack
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in as a customer
+        2. Open the screen where the bug happens
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshot or video
+      description: Drag files here. Attach one whenever the bug is visible on screen. Blur or crop customer names, emails, phone numbers and points balances first.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Suggested severity
+      description: See the severity table in docs/QA.md. Triage sets the final severity.
+      options:
+        - S1 blocker
+        - S2 major
+        - S3 minor
+        - S4 cosmetic
+    validations:
+      required: false
