@@ -19,6 +19,80 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"faq_items": {
+                  Row: {
+                    "answer_md": string,"category": string,"created_at": string,"id": string,"is_published": boolean,"locale": string,"question": string,"sort_order": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer_md": string,"category": string,"created_at"?: string,"id"?: string,"is_published"?: boolean,"locale"?: string,"question": string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "answer_md"?: string,"category"?: string,"created_at"?: string,"id"?: string,"is_published"?: boolean,"locale"?: string,"question"?: string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"home_banners": {
+                  Row: {
+                    "created_at": string,"cta_label": string | null,"deep_link": string | null,"ends_at": string | null,"id": string,"image_path": string | null,"is_published": boolean,"sort_order": number,"starts_at": string,"subtitle": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"cta_label"?: string | null,"deep_link"?: string | null,"ends_at"?: string | null,"id"?: string,"image_path"?: string | null,"is_published"?: boolean,"sort_order"?: number,"starts_at"?: string,"subtitle"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"cta_label"?: string | null,"deep_link"?: string | null,"ends_at"?: string | null,"id"?: string,"image_path"?: string | null,"is_published"?: boolean,"sort_order"?: number,"starts_at"?: string,"subtitle"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"legal_acceptances": {
+                  Row: {
+                    "accepted_at": string,"app_version": string | null,"id": string,"legal_document_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string,"app_version"?: string | null,"id"?: string,"legal_document_id": string,"user_id": string
+                  }
+                  Update: {
+                    "accepted_at"?: string,"app_version"?: string | null,"id"?: string,"legal_document_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "legal_acceptances_legal_document_id_fkey"
+      columns: ["legal_document_id"]
+isOneToOne: false
+      referencedRelation: "legal_documents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "legal_acceptances_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"legal_documents": {
+                  Row: {
+                    "body_md": string,"created_at": string,"doc_type": Database["public"]['Enums']["legal_document_type"],"effective_at": string | null,"id": string,"locale": string,"published_at": string | null,"supersedes_id": string | null,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body_md": string,"created_at"?: string,"doc_type": Database["public"]['Enums']["legal_document_type"],"effective_at"?: string | null,"id"?: string,"locale"?: string,"published_at"?: string | null,"supersedes_id"?: string | null,"updated_at"?: string,"version": number
+                  }
+                  Update: {
+                    "body_md"?: string,"created_at"?: string,"doc_type"?: Database["public"]['Enums']["legal_document_type"],"effective_at"?: string | null,"id"?: string,"locale"?: string,"published_at"?: string | null,"supersedes_id"?: string | null,"updated_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "legal_documents_supersedes_id_fkey"
+      columns: ["supersedes_id"]
+isOneToOne: false
+      referencedRelation: "legal_documents"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"locations": {
                   Row: {
                     "address": string,"created_at": string,"hours": NonNullable<Json>,"id": string,"latitude": number,"longitude": number,"name": string,"ordering_enabled": boolean,"phone_e164": string | null,"pickup_lead_time_minutes": number,"pos_location_id": string | null,"pos_type": Database["public"]['Enums']["pos_type"] | null,"timezone": string,"uber_eats_url": string | null,"updated_at": string
@@ -186,6 +260,20 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
+                  ]
+                },"pages": {
+                  Row: {
+                    "body_md": string,"created_at": string,"hero_image_path": string | null,"id": string,"is_published": boolean,"locale": string,"slug": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body_md"?: string,"created_at"?: string,"hero_image_path"?: string | null,"id"?: string,"is_published"?: boolean,"locale"?: string,"slug": string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "body_md"?: string,"created_at"?: string,"hero_image_path"?: string | null,"id"?: string,"is_published"?: boolean,"locale"?: string,"slug"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"point_balances": {
                   Row: {
@@ -363,13 +451,46 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"verses": {
+                  Row: {
+                    "created_at": string,"id": string,"is_active": boolean,"licence_note": string,"reference": string,"text": string,"translation_code": string,"updated_at": string,"weight": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"licence_note": string,"reference": string,"text": string,"translation_code": string,"updated_at"?: string,"weight"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"licence_note"?: string,"reference"?: string,"text"?: string,"translation_code"?: string,"updated_at"?: string,"weight"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "current_loyalty_settings":
+            "current_legal_document":
+{ Args: { "p_at"?: string,"p_doc_type": Database["public"]['Enums']["legal_document_type"],"p_locale": string }; Returns: {
+              "body_md": string,
+"created_at": string,
+"doc_type": Database["public"]['Enums']["legal_document_type"],
+"effective_at": string | null,
+"id": string,
+"locale": string,
+"published_at": string | null,
+"supersedes_id": string | null,
+"updated_at": string,
+"version": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "legal_documents"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"current_loyalty_settings":
 { Args: { "p_at"?: string }; Returns: {
               "created_at": string,
 "daily_points_cap": number | null,
@@ -406,18 +527,41 @@ isOneToOne: true
 "is_staff":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"list_users_missing_legal_acceptance":
+{ Args: { "p_at"?: string,"p_doc_type"?: Database["public"]['Enums']["legal_document_type"] }; Returns: {
+              "legal_document_id": string,"locale": string,"user_id": string,"version": number
+            }[]
+                           },
 "menu_public":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "raise_sample_error":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"random_active_verse":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "created_at": string,
+"id": string,
+"is_active": boolean,
+"licence_note": string,
+"reference": string,
+"text": string,
+"translation_code": string,
+"updated_at": string,
+"weight": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "verses"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "set_user_role":
 { Args: { "p_role": Database["public"]['Enums']["app_role"],"p_user_id": string }; Returns: undefined
                            }
           }
           Enums: {
-            "app_role": "customer"|"staff"|"admin"|"owner","loyalty_earn_base": "pre_tax_subtotal"|"post_tax_total","loyalty_expiry_policy": "none"|"inactivity","loyalty_rounding_mode": "down"|"nearest"|"up","order_status": "pending"|"confirmed"|"preparing"|"ready"|"completed"|"cancelled","points_source_type": "pos_purchase"|"qr_counter"|"receipt"|"admin_adjust"|"reward_redeem"|"redemption_refund"|"offer_bonus"|"expiry"|"reversal"|"signup_bonus","pos_type": "square"|"toast","redemption_channel": "counter"|"pickup","redemption_status": "issued"|"fulfilled"|"cancelled"|"expired"
+            "app_role": "customer"|"staff"|"admin"|"owner","legal_document_type": "privacy_policy"|"terms_of_service"|"loyalty_terms"|"contest_rules","loyalty_earn_base": "pre_tax_subtotal"|"post_tax_total","loyalty_expiry_policy": "none"|"inactivity","loyalty_rounding_mode": "down"|"nearest"|"up","order_status": "pending"|"confirmed"|"preparing"|"ready"|"completed"|"cancelled","points_source_type": "pos_purchase"|"qr_counter"|"receipt"|"admin_adjust"|"reward_redeem"|"redemption_refund"|"offer_bonus"|"expiry"|"reversal"|"signup_bonus","pos_type": "square"|"toast","redemption_channel": "counter"|"pickup","redemption_status": "issued"|"fulfilled"|"cancelled"|"expired"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -533,7 +677,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["customer", "staff", "admin", "owner"],"loyalty_earn_base": ["pre_tax_subtotal", "post_tax_total"],"loyalty_expiry_policy": ["none", "inactivity"],"loyalty_rounding_mode": ["down", "nearest", "up"],"order_status": ["pending", "confirmed", "preparing", "ready", "completed", "cancelled"],"points_source_type": ["pos_purchase", "qr_counter", "receipt", "admin_adjust", "reward_redeem", "redemption_refund", "offer_bonus", "expiry", "reversal", "signup_bonus"],"pos_type": ["square", "toast"],"redemption_channel": ["counter", "pickup"],"redemption_status": ["issued", "fulfilled", "cancelled", "expired"]
+            "app_role": ["customer", "staff", "admin", "owner"],"legal_document_type": ["privacy_policy", "terms_of_service", "loyalty_terms", "contest_rules"],"loyalty_earn_base": ["pre_tax_subtotal", "post_tax_total"],"loyalty_expiry_policy": ["none", "inactivity"],"loyalty_rounding_mode": ["down", "nearest", "up"],"order_status": ["pending", "confirmed", "preparing", "ready", "completed", "cancelled"],"points_source_type": ["pos_purchase", "qr_counter", "receipt", "admin_adjust", "reward_redeem", "redemption_refund", "offer_bonus", "expiry", "reversal", "signup_bonus"],"pos_type": ["square", "toast"],"redemption_channel": ["counter", "pickup"],"redemption_status": ["issued", "fulfilled", "cancelled", "expired"]
           }
         }
 } as const

@@ -59,3 +59,38 @@ insert into public.menu_item_modifier_groups (menu_item_id, modifier_group_id, s
   ('3e000000-0000-4000-8000-000000000202', '3e000000-0000-4000-8000-000000000301', 10),
   ('3e000000-0000-4000-8000-000000000203', '3e000000-0000-4000-8000-000000000301', 10)
 on conflict do nothing;
+
+-- CMS content (DATA-10): PLACEHOLDER rows for local development and CI only. None of this is
+-- real content: the FAQ, page copy and legal documents come from the client (CMS-04), and the
+-- verse translation and licence are still to be confirmed. Every id starts with cc000000-.
+-- The legal documents are unpublished drafts, so nothing here can be accepted.
+insert into public.faq_items (id, locale, category, question, answer_md, sort_order, is_published) values
+  ('cc000000-0000-4000-8000-000000000101', 'en-CA', 'PLACEHOLDER general', 'PLACEHOLDER question 1',
+   'PLACEHOLDER answer. Real content comes from the client.', 10, true),
+  ('cc000000-0000-4000-8000-000000000102', 'en-CA', 'PLACEHOLDER general', 'PLACEHOLDER question 2',
+   'PLACEHOLDER answer. Real content comes from the client.', 20, true),
+  ('cc000000-0000-4000-8000-000000000103', 'en-CA', 'PLACEHOLDER rewards', 'PLACEHOLDER question 3',
+   'PLACEHOLDER answer. Real content comes from the client.', 10, true)
+on conflict do nothing;
+
+insert into public.legal_documents (id, doc_type, locale, version, body_md) values
+  ('cc000000-0000-4000-8000-000000000201', 'privacy_policy', 'en-CA', 1,
+   'PLACEHOLDER draft. Not legal text: the client supplies the real privacy policy.'),
+  ('cc000000-0000-4000-8000-000000000202', 'terms_of_service', 'en-CA', 1,
+   'PLACEHOLDER draft. Not legal text: the client supplies the real terms of service.'),
+  ('cc000000-0000-4000-8000-000000000203', 'loyalty_terms', 'en-CA', 1,
+   'PLACEHOLDER draft. Not legal text: the client supplies the real loyalty terms.'),
+  ('cc000000-0000-4000-8000-000000000204', 'contest_rules', 'en-CA', 1,
+   'PLACEHOLDER draft. Not legal text: the client supplies the real contest rules.')
+on conflict do nothing;
+
+insert into public.verses (id, reference, text, translation_code, licence_note, is_active, weight) values
+  ('cc000000-0000-4000-8000-000000000301', 'PLACEHOLDER reference', 'PLACEHOLDER verse text (translation TBD)',
+   'TBD', 'PLACEHOLDER: translation TBD, licence to be confirmed by the client', true, 1)
+on conflict do nothing;
+
+insert into public.pages (id, slug, locale, title, body_md, is_published) values
+  ('cc000000-0000-4000-8000-000000000401', 'about', 'en-CA', 'PLACEHOLDER About', 'PLACEHOLDER about page.', true),
+  ('cc000000-0000-4000-8000-000000000402', 'contact', 'en-CA', 'PLACEHOLDER Contact', 'PLACEHOLDER contact page.', true),
+  ('cc000000-0000-4000-8000-000000000403', 'kurt', 'en-CA', 'PLACEHOLDER Kurt', '', false)
+on conflict do nothing;

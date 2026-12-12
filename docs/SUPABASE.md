@@ -30,6 +30,7 @@ PR description is gone from `main`, so it belongs here or in the migration itsel
 - [Schema reference](#schema-reference)
 - [Loyalty data model](#loyalty-data-model)
 - [Remote config: `app_config`](#remote-config-app_config)
+- [CMS content (DATA-10)](#cms-content-data-10)
 - [Rules for the LOY tickets](#rules-for-the-loy-tickets)
 - [Migration lifecycle](#migration-lifecycle)
 - [Working with the hosted dev project](#working-with-the-hosted-dev-project)
@@ -332,6 +333,12 @@ other change.
    write until their token expires; the table holds no personal data, and the app only
    accepts store and Uber Eats links on their official hosts, so this is accepted for now.
    See [Remote config](#remote-config-app_config).
+   The five CMS content tables added in DATA-10 (`faq_items`, `legal_documents`, `verses`,
+   `pages`, `home_banners`) follow the same rule, for the same reason: they hold no
+   personal data. The exception is publishing a legal document, which cannot be undone:
+   the `legal_documents` trigger re-checks `user_roles` when an API caller publishes, so
+   a stale admin token can edit drafts but cannot publish. See
+   [CMS content](#cms-content-data-10).
 7. **`service_role` skips RLS but not grants.** It is the role behind the secret
    (service-role) key. It keeps default privileges on the older tables (`profiles`,
    `user_roles`, `products`, `orders`, `order_items`), so it can write them directly. On
@@ -366,13 +373,14 @@ A request passes the grant check, then RLS, then constraints and triggers. A
 
 | Pattern | Example | Used on |
 | --- | --- | --- |
-| Own rows | `(select auth.uid()) = user_id`; older policies use `auth.uid() = id` | `profiles`, `user_roles`, `orders`, `points_ledger`, `point_balances`, `reward_redemptions` |
-| Staff read everything | `(select public.is_staff())`; `profiles` and `user_roles` use `public.is_staff()` | All tables except `order_items`, `locations`, `loyalty_settings` and `app_config` |
+| Own rows | `(select auth.uid()) = user_id`; older policies use `auth.uid() = id` | `profiles`, `user_roles`, `orders`, `points_ledger`, `point_balances`, `reward_redemptions`, `legal_acceptances` |
+| Staff read everything | `(select public.is_staff())`; `profiles` and `user_roles` use `public.is_staff()` | All tables except `order_items`, `locations`, `loyalty_settings`, `app_config` and the six DATA-10 CMS tables (staff are treated like members there) |
 | Public read | `to anon, authenticated using (true)` | `locations`, `loyalty_settings`, `app_config` |
-| Admin write | `to authenticated` with `using` and `with check ((select public.is_admin()))` | `app_config` |
-| Public read with a filter | `is_available = true`; active, not archived and inside the date window | `products`, `rewards` |
+| Admin write | `to authenticated` with `using` and `with check ((select public.is_admin()))` | `app_config`; the five DATA-10 CMS tables |
+| Admins read drafts | `for select to authenticated using ((select public.is_admin()))`, next to a filtered public read | The five DATA-10 CMS tables (added in DATA-10) |
+| Public read with a filter | `is_available = true`; active, not archived and inside the date window; published (and, for legal documents, in effect) | `products`, `rewards`; DATA-10: `faq_items`, `legal_documents`, `verses`, `pages`, `home_banners` |
 | Through the parent row | `exists (select 1 from public.orders where id = order_items.order_id and user_id = auth.uid())` | `order_items` |
-| Own insert | `with check (auth.uid() = user_id)` | `orders` |
+| Own insert | `with check (auth.uid() = user_id)` | `orders`; `legal_acceptances` (also requires a published document; added in DATA-10) |
 | No write policy | Writes only through a `SECURITY DEFINER` function | `user_roles` and the six DATA-04/DATA-18 tables |
 
 Wrapping a function in `(select ...)` makes Postgres evaluate it once per statement instead
@@ -397,6 +405,11 @@ of once per row. The newer policies do this.
 | `rewards` | live rewards | live rewards | all | none (SELECT only) | Migrations or admin RPCs (planned, ADM work) |
 | `reward_redemptions` | nothing (no grants) | own redemptions | all | none (SELECT only) | Redemption RPC (planned, LOY-03) |
 | `app_config` | all | all | all | INSERT, UPDATE and DELETE by admins and owners only (`is_admin()`); members and staff are refused by RLS, `anon` by grants | SQL in the dashboard for now ([runbook](runbooks/remote-config.md)); admin toggles later (admin team) |
+| `faq_items`, `pages` | published rows | published rows | published rows (admins and owners: all) | INSERT, UPDATE and DELETE by admins and owners only (`is_admin()`) | CMS (planned, CMS-04). Added in DATA-10 |
+| `verses` | active rows | active rows | active rows (admins and owners: all) | Same as `faq_items` | CMS (planned, CMS-04). Added in DATA-10 |
+| `home_banners` | published rows inside `starts_at`/`ends_at` | same | same (admins and owners: all) | Same as `faq_items` | CMS (planned, CMS-04). Added in DATA-10 |
+| `legal_documents` | published versions in effect | same | same (admins and owners: all, drafts and scheduled included) | Admins and owners: INSERT, and UPDATE or DELETE of drafts only (a trigger refuses changes to published rows, 23001) | CMS (planned, CMS-04). Added in DATA-10 |
+| `legal_acceptances` | nothing (no grants) | own rows | own rows (admins and owners: all) | Member INSERT of own row, only `user_id`, `legal_document_id`, `app_version`, for a published document; no UPDATE or DELETE grant | The app at sign-up (AUTH-01) and on re-acceptance. Added in DATA-10 |
 
 ### Functions in `public` and `private`
 
@@ -408,10 +421,15 @@ of once per row. The newer policies do this.
 | `public.handle_new_user()`, `public.sync_profile_email()` | definer | triggers on `auth.users` | Sign-up and email sync |
 | `private.custom_access_token_hook(event)` | definer | `supabase_auth_admin` | Add `app_role` to tokens |
 | `private.enforce_points_ledger_append_only()` | invoker | trigger on `points_ledger` | Block updates and deletes |
+| `public.current_legal_document(p_doc_type, p_locale, p_at)` | invoker | `anon`, `authenticated`, `service_role` | Legal document version in effect at a time (DATA-10) |
+| `public.list_users_missing_legal_acceptance(p_doc_type, p_at)` | definer | `authenticated`; refuses non-admins after re-checking `user_roles` | Members who have not accepted the current version (DATA-10) |
+| `public.random_active_verse()` | invoker | `anon`, `authenticated`, `service_role` | Weighted random active verse for the loading screen (DATA-10) |
+| `private.enforce_legal_documents_immutable()` | invoker | trigger on `legal_documents` | Stamp `published_at` on publish; block changes to published rows (DATA-10) |
 
 Every function sets `search_path = ''` and schema-qualifies what it touches. The generated
-types list the five functions clients can call: the three helpers, `set_user_role` and
-`current_loyalty_settings`.
+types list the functions clients can call: the three helpers, `set_user_role`,
+`current_loyalty_settings`, and (added in DATA-10) `current_legal_document`,
+`list_users_missing_legal_acceptance` and `random_active_verse`.
 
 ## Schema reference
 
@@ -433,6 +451,9 @@ erDiagram
   points_ledger ||--o{ reward_redemptions : "ledger_entry_id"
   profiles |o--o{ reward_redemptions : "user_id and fulfilled_by, set null"
   orders |o--o{ reward_redemptions : "order_id, set null"
+  profiles ||--o{ legal_acceptances : "user_id, cascade"
+  legal_documents ||--o{ legal_acceptances : "legal_document_id, restrict"
+  legal_documents |o--o{ legal_documents : "supersedes_id, restrict"
 
   auth_users {
     uuid id PK
@@ -521,10 +542,28 @@ erDiagram
     text description
     timestamptz updated_at
   }
+  legal_documents {
+    uuid id PK
+    legal_document_type doc_type
+    text locale
+    integer version
+    timestamptz effective_at
+    timestamptz published_at "NULL = draft"
+    uuid supersedes_id FK
+  }
+  legal_acceptances {
+    uuid id PK
+    uuid user_id FK
+    uuid legal_document_id FK
+    timestamptz accepted_at
+    text app_version
+  }
 ```
 
 The current `public` schema and its link to `auth.users`. Labels name the foreign key
-column and its delete action. `app_config` stands alone: it has no foreign keys.
+column and its delete action. `app_config` stands alone: it has no foreign keys. The
+DATA-10 content tables `faq_items`, `verses`, `pages` and `home_banners` have no foreign
+keys either and are not drawn.
 `private.job_runs` has no foreign keys and is not shown.
 
 ### Tables
@@ -543,6 +582,12 @@ column and its delete action. `app_config` stands alone: it has no foreign keys.
 | `rewards` | Reward catalogue | `point_cost > 0`; visible to everyone only while active, not archived and inside `starts_at`/`ends_at` | DATA-04 |
 | `reward_redemptions` | Issued reward codes | Code unique among issued redemptions; `points_spent > 0` | DATA-04 |
 | `app_config` | Remote config: kill switches, update gate, links | One row per `key` (snake_case check `app_config_key_format`); `value` is JSON; ten fail-open baseline rows | PLAT-06 |
+| `faq_items` | FAQ entries | `answer_md` Markdown only; locale `en-CA` or `fr-CA`; draft until `is_published` | DATA-10 |
+| `legal_documents` | Versioned legal documents | Unique (`doc_type`, `locale`, `version`); publishing needs `effective_at`; published rows immutable (trigger, 23001) | DATA-10 |
+| `legal_acceptances` | Which version each member accepted | Unique (`user_id`, `legal_document_id`); deleted with the member; `app_version` is `x.y.z` | DATA-10 |
+| `verses` | Loading-screen verses | `weight` 1 to 1000; `translation_code` and `licence_note` required | DATA-10 |
+| `pages` | Static pages by slug | Slug lowercase kebab-case, unique per locale; `body_md` Markdown only | DATA-10 |
+| `home_banners` | Home tab banners | `deep_link` allow-list; `starts_at < ends_at`; label and link both set or both null | DATA-10 |
 | `private.job_runs` | Log for scheduled jobs | Status `running`, `success` or `error`; no job writes it yet | DATA-01 |
 
 The money and points checks on `products`, `orders` and `order_items` were added
@@ -550,7 +595,7 @@ The money and points checks on `products`, `orders` and `order_items` were added
 A later migration will validate them (see [Audit queries](#audit-queries-for-the-open-not-valid-checks)).
 
 No table has a trigger that maintains `updated_at`. Only `set_user_role` sets it, on
-`user_roles`.
+`user_roles`. The DATA-10 tables follow the same rule: set it in the UPDATE.
 
 ### Enums
 
@@ -565,6 +610,7 @@ No table has a trigger that maintains `updated_at`. Only `set_user_role` sets it
 | `points_source_type` | `pos_purchase`, `qr_counter`, `receipt`, `admin_adjust`, `reward_redeem`, `redemption_refund`, `offer_bonus`, `expiry`, `reversal`, `signup_bonus` |
 | `redemption_status` | `issued`, `fulfilled`, `cancelled`, `expired` |
 | `redemption_channel` | `counter`, `pickup` |
+| `legal_document_type` | `privacy_policy`, `terms_of_service`, `loyalty_terms`, `contest_rules` (DATA-10) |
 
 ### Removed objects
 
@@ -797,6 +843,113 @@ for changing values is in the [remote config runbook](runbooks/remote-config.md)
 `public.locations` also has `ordering_enabled` and `uber_eats_url` (DATA-18). The app reads
 neither today. `app_config.ordering_enabled` is the chain-wide kill switch. How it combines
 with a per-store setting is for DATA-06 to decide.
+
+## CMS content (DATA-10)
+
+Added in DATA-10. Six tables hold the content that the CMS (CMS-04) edits and the app reads:
+FAQ and pages for the More tab (MORE-04), banners for Home (HOME-01), verses for the loading
+screen (THEME-03) and the legal documents members accept. Nothing in the app reads them yet.
+
+- **Access.** Everyone, `anon` included, reads published content only. Admins and owners
+  (`(select public.is_admin())`, from the token) also read drafts and write through the
+  API, as for `app_config`. Staff are treated like members.
+- **What "published" means per table.** `faq_items` and `pages`: `is_published`.
+  `verses`: `is_active`. `home_banners`: `is_published` and
+  `starts_at <= now() < ends_at` (`ends_at` NULL = no end). `legal_documents`:
+  `published_at` set and `effective_at <= now()`, so a version scheduled for later stays
+  hidden from members until it takes effect.
+- **Markdown only.** `faq_items.answer_md`, `legal_documents.body_md` and `pages.body_md`
+  reject raw HTML with a check: no `<` directly followed by a letter, `!`, `/` or `?`
+  (tags, closing tags, comments), and no Markdown link to `javascript:`, `vbscript:`,
+  `data:` or `file:` (inline or reference-style, any case; encoded or escaped forms can
+  still get through). `a < b` and `<3` are fine;
+  Markdown autolinks (`<https://...>`) are not, so write `[text](url)`. This is defence in
+  depth: the app's and the admin's Markdown renderers must still turn HTML off and allow
+  only `https`, `sisig`, `mailto` and `tel` links. Other text columns are plain text.
+- **Locales.** `faq_items`, `pages` and `legal_documents` have `locale` (`en-CA` or
+  `fr-CA`, as on `profiles`). `verses` and `home_banners` have none (not in the ticket).
+- **Images.** `pages.hero_image_path` and `home_banners.image_path` are plain text paths.
+  The storage buckets and path rules come with DATA-11; nothing validates the paths yet.
+- **`updated_at`.** No trigger maintains it on these tables (same as `app_config`): set it
+  in the UPDATE.
+
+### Legal documents and acceptances
+
+```mermaid
+flowchart LR
+  D["Draft<br/>published_at NULL<br/>editable, deletable"] -->|"admin sets published_at<br/>(trigger stamps now())"| P["Published<br/>immutable: UPDATE and DELETE<br/>raise 23001"]
+  P -->|"effective_at reached"| C["current_legal_document()<br/>returns it"]
+  C --> A["Member inserts a<br/>legal_acceptances row"]
+```
+
+1. **Versions.** One row per (`doc_type`, `locale`, `version`). A change is a new row with
+   the next version number; `supersedes_id` can point at the version it replaces.
+2. **Publishing.** An admin sets `published_at` (any value; the trigger replaces it with
+   the server time) and must have set `effective_at`, which cannot be before the server's
+   `now()` (23514; to publish at once, CMS-04 sends a time slightly in the future),
+   so publishing never rewrites which version was in effect earlier. Through the API the
+   trigger also re-checks that the caller is admin or owner in `user_roles` (42501), since
+   the RLS policies read a possibly stale token. From then on every UPDATE and DELETE of
+   the row is refused with 23001, `legal_documents is immutable once published: ...`, for
+   every role including `postgres` (a superuser can still disable triggers). TRUNCATE is
+   revoked from the API roles. A scheduled version published by mistake cannot be
+   withdrawn: publish a higher version with the same `effective_at` (on a tie the higher
+   version is current).
+3. **Current version.** `public.current_legal_document(type, locale, at default now())`
+   returns the published version with the latest `effective_at <= at` (highest `version`
+   on a tie), or a row of NULLs. It runs as the caller, so for members a future `at` still
+   returns today's version. Publishing a new version with `effective_at` in the future
+   schedules it: it becomes current at that instant.
+4. **Acceptance.** The app inserts `{user_id, legal_document_id, app_version}` into
+   `legal_acceptances` (`accepted_at` is the server time and cannot be sent). RLS requires
+   `user_id = auth.uid()` and a published document the member can see. Accepting the same
+   version twice fails with 23505 (`legal_acceptances_user_id_legal_document_id_key`):
+   treat that as already accepted. Rows cannot be changed or deleted through the API, and
+   they are deleted with the member's profile (whether consent records must outlive the
+   account is an open owner decision; the alternative is `set null`). Only the signed-in
+   member can write the row, so AUTH-01 records acceptance once a session exists; a
+   server-side writer would need a new migration. `app_version` must be plain `x.y.z`.
+5. **Who must accept again.** `public.list_users_missing_legal_acceptance(type default
+   'terms_of_service', at default now())` returns `user_id`, `locale`, `legal_document_id`
+   and `version` for every member who has not accepted the version currently required:
+   the current version in their profile locale, or the current `en-CA` version when their
+   locale has none. Admins and owners only; the role is re-checked in `user_roles`, so a
+   forged or stale `app_role` claim is refused (42501). It returns ids, no contact details.
+
+No DATA-13 domain code was added: the failures are integrity and permission errors with
+standard SQLSTATEs (23001, 23505, 23514, 42501).
+The CMS (CMS-04) maps them to messages.
+
+### Home banner deep links
+
+`home_banners.deep_link` must match one of these, or the insert fails with 23514
+(`home_banners_deep_link_allowed`):
+
+| Pattern | Target |
+| --- | --- |
+| `sisig://rewards` | Rewards tab |
+| `sisig://item/<uuid>` | Menu item (`app/item/[id]`) |
+| `sisig://offers/<uuid>` | Offer (the route arrives with the offers screens) |
+| `https://ubereats.com/...` or `https://www.ubereats.com/...` | Uber Eats store page |
+
+UUIDs are lowercase. The host must be followed by `/` or the end, so look-alike hosts and
+`user@host` tricks are rejected, as are `http`, query strings and fragments. `cta_label`
+and `deep_link` are both set or both NULL. Adding a route or host takes a new migration.
+
+### Verses
+
+`public.random_active_verse()` picks one active verse, weighted by `weight` (1 to 1000):
+a verse with weight 10 is shown ten times as often as one with weight 1. The translation
+and its licence are still to be confirmed by the client, so `translation_code` and
+`licence_note` are required on every row and the seed holds only a PLACEHOLDER verse
+marked "translation TBD".
+
+### Seed
+
+`supabase/seed.sql` adds PLACEHOLDER rows (ids `cc000000-...`) for local development:
+three published FAQ items, one unpublished draft per legal document type (version 1,
+`en-CA`), one active verse marked "translation TBD", and the `about` and `contact` pages
+plus a draft `kurt` slug. None of it is real content.
 
 ## Rules for the LOY tickets
 
@@ -1069,8 +1222,9 @@ Things to know about the types:
 
 - Timestamps are `string`. `loyalty_settings.effective_from` can be `"-infinity"`.
 - Columns with a default are optional in `Insert`.
-- `Functions` lists `is_staff`, `is_admin`, `is_owner`, `set_user_role` and
-  `current_loyalty_settings`.
+- `Functions` lists `is_staff`, `is_admin`, `is_owner`, `set_user_role`,
+  `current_loyalty_settings`, and (added in DATA-10) `current_legal_document`,
+  `list_users_missing_legal_acceptance` and `random_active_verse`.
 
 ## Edge Functions
 
@@ -1138,6 +1292,7 @@ and run in file-name order.
 | `10_points_ledger_integrity.sql` | History index; idempotency per source type; one reversal per entry; `reversal_of` rule; location rule for in-store sources; chain-level sources; `delta` non-zero and bounded; member and staff reads |
 | `11_balances_and_redemptions.sql` | Privileges on balances, redemptions and rewards; RLS on; code index; chain-wide balance; policy sets; member and staff reads; the public catalogue window; code unique among issued and reusable after; what a member deletion does to balances, orders and redemptions |
 | `12_app_config.sql` | Columns, key check, RLS and policy set, grants; the ten fail-open baseline rows; `anon` and members read; `anon` writes refused by grants; member and staff writes refused or filtered by RLS; admin and owner insert, update and delete |
+| `16_cms_content.sql` | DATA-10: the PLACEHOLDER seed; columns, enum, RLS, policy sets and grants of the six CMS tables; Markdown-only, locale, slug, window and deep-link checks; `anon`, member and admin visibility of drafts, scheduled and expired rows; admin-only writes; published legal documents immutable for admins and `postgres`; publishing refuses a past `effective_at` and re-checks `user_roles`; `javascript:` Markdown links rejected; `current_legal_document` switching at `effective_at`; own-row acceptances, server `accepted_at`, the missing-acceptance list (locale fallback, role re-check); acceptances deleted with the member; weighted `random_active_verse` |
 
 How the tests work:
 
