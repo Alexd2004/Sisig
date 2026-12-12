@@ -30,7 +30,7 @@ Sisig is a mobile-first rewards and ordering app. The repository is a pnpm works
 | Part | Path | What it is today |
 |------|------|------------------|
 | Mobile app | `apps/mobile` | Expo SDK 51 (React Native 0.74, React 18.2), Expo Router 3, TypeScript strict mode. Runs as a development build (a "dev client": a debug build of the app with Expo's developer tools). Expo Go is not supported. |
-| Admin app | `apps/admin` | A `package.json` only. Every script echoes a placeholder message. The framework choice is planned (ADM-01). |
+| Admin app | `apps/admin` | A `package.json` only. Every script echoes a placeholder message. The scaffold is planned (ADM-01). [ADR 0001](adr/0001-admin-web-framework.md) proposes a Vite + React SPA on Vercel, pending the owner's acceptance (added in ADM-05). |
 | `@sisig/ui` | `packages/ui` | Brand tokens, Tamagui config, theme hooks, and the `Button`, `Text` and `TextInput` components. |
 | `@sisig/api` | `packages/api` | Supabase client factory, error normalisation, QueryClient factory, query keys, persistence allowlist, menu query hooks, order and redeem mutations, generated database types. |
 | `@sisig/claude` | `packages/claude` | A wrapper around `@anthropic-ai/sdk` plus helper functions. No screen calls it yet (see [Claude Integration](#claude-integration)). |
@@ -748,7 +748,7 @@ Planned work named in the code and docs:
 - **AUTH-05:** member deletion and anonymisation (the ledger already allows it).
 - **LOY-01, LOY-03, LOY-04:** RPCs that post points and handle redemptions. `useRedeemPoints` waits on LOY-03.
 - **LOY-06:** client sign-off on loyalty rules; `loyalty_settings` values are placeholders until then.
-- **ADM-01:** admin app framework. The admin team also builds the `app_config` toggles (PLAT-06).
+- **ADM-01:** admin app framework. The admin team also builds the `app_config` toggles (PLAT-06). The proposed framework, hosting, PR previews and a draft permissions matrix are in [ADR 0001](adr/0001-admin-web-framework.md) (added in ADM-05).
 - **PLAT-04:** Sentry setup, including `setConfigReporter` for remote-config problems.
 - **DEVOPS-05:** OTA updates and `runtimeVersion`; switch `getInstalledVersion()` to `expo-application` then.
 - **DEVOPS-04:** release builds through EAS.
