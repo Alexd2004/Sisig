@@ -100,7 +100,7 @@ type(scope): description
 - `docs`: Documentation
 - `chore`: Build, dependency updates, config changes
 
-**Scope is the Jira key** (for example `PLAT-01`, `DEVOPS-03`). Every commit and PR title must carry one so Jira can link the work. Area names (`mobile`, `admin`, `ui`, `api`, `supabase`) go in the body or PR description, not in place of the key. Some earlier PRs used an area scope, such as `fix(mobile): ...` in #15, #16 and #17; do not copy them. Nothing in CI checks the format, so reviewers do.
+**Scope is the Jira key** (for example `PLAT-01`, `DEVOPS-03`). Every commit and PR title must carry one so Jira can link the work. Area names (`mobile`, `admin`, `ui`, `api`, `supabase`) go in the body or PR description, not in place of the key. Some earlier PRs used an area scope, such as `fix(mobile): ...` in #15, #16 and #17; do not copy them. Nothing in CI checks the format, so reviewers do. The one exception is Renovate's dependency PRs (see Dependency Updates).
 
 **Examples:**
 
@@ -178,6 +178,15 @@ Every schema change is a migration in `supabase/migrations/`, made with `pnpm db
 3. **After merge:** CI does not deploy migrations. Someone with access to the hosted dev project runs `supabase db push` from an up-to-date `main` (preview first with `--dry-run`). Until then the hosted database is behind `main`.
 
 The full procedure (login, link, dry run, push, backups) is in [docs/SUPABASE.md](docs/SUPABASE.md).
+
+## Dependency Updates
+
+Added in DEVOPS-08. The full policy is in [docs/DEPENDENCY-UPDATES.md](docs/DEPENDENCY-UPDATES.md).
+
+- **Renovate** (`renovate.json`) opens grouped update PRs every Monday. Patch updates of dev dependencies are automerged by Renovate only when every CI check on the PR is green; everything else is merged by a person, and major updates open only after approval on the Dependency Dashboard issue.
+- Renovate PR titles (`chore(deps): ...`, `fix(deps): ...`) are the one allowed exception to the Jira-key rule in Commit Messages.
+- **Never bump an Expo-managed package by hand** (`expo`, `expo-*`, `@expo/*`, `react`, `react-native`, the native modules Expo pins, `jest-expo` and the other SDK tooling). They change only through `pnpm -F @sisig/mobile exec expo install --fix`, in an SDK-upgrade ticket with a preview build and a smoke test.
+- **Dependabot alerts** are triaged every Monday by the DEV-C owner (currently @Alexd2004).
 
 ## TypeScript Strict Mode
 

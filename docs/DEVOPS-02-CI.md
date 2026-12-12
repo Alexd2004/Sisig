@@ -268,8 +268,9 @@ CI tests migrations on a throwaway local database only. Nothing applies them to 
 - **The `db lint` gate found real problems on its first run.** On commit 45398aa the `database` job failed on `public.set_user_role`, which raised the invalid error code `PERM` (fixed by forward-only migration `20261029120000_fix_set_user_role_error_codes.sql`). The same run reported nine findings from pgTAP's own functions in the `extensions` schema, so the lint covers `public,private` only.
 - **No affected-only runs.** Turborepo runs every task on every PR.
 - **No `concurrency` group.** Pushing twice to a PR runs both CI runs to the end.
-- **CI runs Node 18,** which reached end of life in April 2025. Upgrading is a separate change.
-- **Action versions are behind.** GitHub warns that `actions/checkout@v4`, `actions/setup-node@v4` and `pnpm/action-setup@v2` target Node.js 20, which is deprecated on its runners, and runs them on Node.js 24 instead.
+- **CI runs Node 18,** which reached end of life in April 2025. Upgrading is a separate change. Since DEVOPS-08, Renovate lists the Node major on its Dependency Dashboard for approval.
+- **Action versions are behind.** GitHub warns that `actions/checkout@v4`, `actions/setup-node@v4` and `pnpm/action-setup@v2` target Node.js 20, which is deprecated on its runners, and runs them on Node.js 24 instead. Since DEVOPS-08, Renovate's weekly `GitHub Actions` group proposes the new versions (see [DEPENDENCY-UPDATES.md](./DEPENDENCY-UPDATES.md)).
+- **Renovate automerge (added in DEVOPS-08).** Renovate automerges patch updates of dev dependencies, and only when every check that reported on the PR is green (today all five run on every PR; Renovate never automerges a commit with no checks). It merges the PR itself (`platformAutomerge: false`), so it does not need branch protection to wait for CI. A check that never starts is invisible to Renovate; branch protection requiring the five checks (DEVOPS-03) makes GitHub block that merge. Details: [DEPENDENCY-UPDATES.md](./DEPENDENCY-UPDATES.md#why-automerge-only-merges-on-green-ci).
 
 ## Troubleshooting
 
