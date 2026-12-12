@@ -526,7 +526,7 @@ To add a language: add `packages/i18n/src/locales/<tag>/` with one JSON file per
 
 ```mermaid
 flowchart LR
-  brand["theme/brand.ts<br/>palette, lightTheme, darkTheme,<br/>brandFonts, FONT_SCALE_CAP"]
+  brand["theme/brand.ts<br/>palette, brandColors, lightTheme, darkTheme,<br/>brandFonts, FONT_SCALE_CAP"]
   tcfg["tamagui.config.ts<br/>createTamagui: tokens, themes,<br/>Inter fonts, shorthands"]
   provider["AppThemeProvider<br/>TamaguiProvider and Theme,<br/>scheme from useColorScheme"]
   hooks["useAppColors and useThemedStyles<br/>theme/hooks.ts"]
@@ -555,7 +555,7 @@ Brand values live only in `brand.ts`. The Tamagui config turns them into themes,
 - `SEMANTIC_TOKENS`: 20 names (`background`, `surface`, `surfaceMuted`, `foreground`, `foregroundMuted`, `placeholder`, `border`, `primary`, `primaryPressed`, `primaryForeground`, `accent`, `accentForeground`, `success`, `successForeground`, `warning`, `warningForeground`, `danger`, `dangerForeground`, `bubble`, `bubbleForeground`).
 - `lightTheme` and `darkTheme`: each maps every semantic name to a palette value.
 
-All values are placeholders until the client's brand palette and fonts arrive.
+Added in DSGN-07: the brand red, black and white were sampled from the client's logo (`palette.brandRed`, `brandColors`). `brandRed` itself fails AA for text, so `primary` uses accessible reds (`brandRed600` light, `brandRed300` dark) and `accent` is black in light and white in dark. Success, warning and danger colours and the fonts are still placeholders. Token purposes, the logo files and the native icon and splash config are in [BRAND-ASSETS.md](./BRAND-ASSETS.md) (added in DSGN-07).
 
 ### Tamagui Configuration
 
@@ -863,7 +863,7 @@ Planned work named in the code and docs:
 - **PLAT-04:** Sentry setup, including `setConfigReporter` for remote-config problems.
 - **DEVOPS-05:** OTA updates and `runtimeVersion`; switch `getInstalledVersion()` to `expo-application` then.
 - **DEVOPS-04:** release builds through EAS.
-- Client brand assets: swap the values in `packages/ui/src/theme/brand.ts`, then rebuild.
+- Client brand assets: the colours and logo files were added in DSGN-07 (see [BRAND-ASSETS.md](./BRAND-ASSETS.md)); licensed fonts are still pending. Swap the font values in `packages/ui/src/theme/brand.ts`, then rebuild.
 
 ---
 
