@@ -24,6 +24,9 @@ query keys and the error codes. Database rules are in
 - Images (added in DATA-11): `uploadImage`, `imageUrls`, `createCanvasImageProcessor`,
   `buildImagePath`, `thumbnailPathFor`, `normalizeStorageError` and the bucket constants.
   See "Uploading images" below.
+- Offers (added in DATA-05): the offer enums and row types, and the zod schemas
+  `offerConfigSchema`, `offerAudienceParamsSchema` and `offerInputSchema`. They report the
+  same error keys as the database (see `src/offers.ts` and docs/SUPABASE.md#offers).
 
 ## Uploading images
 
@@ -69,7 +72,7 @@ const urls = imageUrls(client, item.image_path); // { url, thumbnailUrl } or nul
 ## Scripts
 
 ```bash
-pnpm --filter @sisig/api test       # Jest, including the error-code drift test
+pnpm --filter @sisig/api test       # Jest, including the error-code and offer-rules drift tests
 pnpm --filter @sisig/api typecheck
 pnpm --filter @sisig/api lint
 pnpm --filter @sisig/api build      # emits dist/, which the apps import
