@@ -95,10 +95,14 @@ URLs are not templated in `config.toml` yet; AUTH-01 owns that.
 - **`public` tables**: `profiles`, `user_roles` (roles `customer`, `staff`,
   `admin`, `owner`), `products`, `orders`, `order_items`, `locations` (one store
   for now), `loyalty_settings` (versioned), `points_ledger` (append-only),
-  `point_balances`, `rewards` and `reward_redemptions`.
+  `point_balances`, `rewards`, `reward_redemptions`, and the chain-wide menu:
+  `menu_categories`, `menu_items`, `modifier_groups`, `modifier_options` and
+  `menu_item_modifier_groups` (soft delete with `archived_at`). `products` is the
+  legacy catalogue that orders still reference until DATA-06.
 - **`public` functions**: `is_staff()`, `is_admin()`, `is_owner()`,
-  `set_user_role(p_user_id, p_role)`, `current_loyalty_settings(p_at)`, and the
-  sign-up triggers' `handle_new_user()` and `sync_profile_email()`.
+  `set_user_role(p_user_id, p_role)`, `current_loyalty_settings(p_at)`,
+  `menu_public()` (the whole menu in one call), and the sign-up triggers'
+  `handle_new_user()` and `sync_profile_email()`.
 - **`private`**: `job_runs` (scheduled job log; no job exists yet) and the
   functions `custom_access_token_hook` and `enforce_points_ledger_append_only`
   (the ledger's append-only trigger).
