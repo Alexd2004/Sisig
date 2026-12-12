@@ -1,5 +1,11 @@
-import { createHash } from 'node:crypto';
-import { fitWithin, sha256Hex } from './image-processor';
+import { createHash, webcrypto } from 'node:crypto';
+import { createSha256Hex, fitWithin, sha256Hex } from './image-processor';
+
+// CI runs Node 18, which has Web Crypto only as require('crypto').webcrypto (browsers and
+// Node 19+ expose globalThis.crypto).
+if (!(globalThis as { crypto?: unknown }).crypto) {
+  Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
+}
 
 describe('fitWithin', () => {
   it('scales the longest side down to the maximum, keeping the aspect ratio', () => {
@@ -25,14 +31,8 @@ describe('sha256Hex', () => {
   });
 
   it('fails with UNSUPPORTED_PLATFORM when Web Crypto is missing', async () => {
-    const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
-    Object.defineProperty(globalThis, 'crypto', { value: undefined, configurable: true });
-    try {
-      await expect(sha256Hex(new Uint8Array([1]))).rejects.toMatchObject({
-        code: 'UNSUPPORTED_PLATFORM',
-      });
-    } finally {
-      if (original) Object.defineProperty(globalThis, 'crypto', original);
-    }
+    await expect(createSha256Hex(() => undefined)(new Uint8Array([1]))).rejects.toMatchObject({
+      code: 'UNSUPPORTED_PLATFORM',
+    });
   });
 });

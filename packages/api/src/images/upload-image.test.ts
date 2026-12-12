@@ -1,8 +1,18 @@
-import { createHash } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import type { EncodedImage, ImageProcessor } from './image-processor';
 import { normalizeStorageError, uploadImage } from './upload-image';
 import type { ImageMimeType, ImageTarget } from './image-paths';
+
+// CI runs Node 18, which has Web Crypto only as require('crypto').webcrypto (browsers and
+// Node 19+ expose globalThis.crypto).
+if (!(globalThis as { crypto?: unknown }).crypto) {
+  Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
+}
+
+// No realtime in these tests; a stub transport keeps createClient working on Node 18,
+// which has no global WebSocket.
+const NO_REALTIME = { realtime: { transport: class {} as never } };
 
 const ITEM_ID = '0b9c2f4e-1a2b-4c3d-8e9f-0123456789ab';
 const TARGET: ImageTarget = { bucket: 'menu-images', folder: 'items', entityId: ITEM_ID };
@@ -11,7 +21,7 @@ type UploadResult = { data: unknown; error: unknown };
 
 /** A real client for public URLs, with upload/remove replaced by mocks. */
 function fakeClient(results: UploadResult[] = []) {
-  const client = createClient('http://localhost:54321', 'anon-key');
+  const client = createClient('http://localhost:54321', 'anon-key', NO_REALTIME);
   const bucket = client.storage.from('menu-images');
   const upload = jest.fn(
     async (..._args: unknown[]) => results.shift() ?? { data: {}, error: null }

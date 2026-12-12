@@ -9,6 +9,10 @@ import {
   type ImageTarget,
 } from './image-paths';
 
+// No realtime in these tests; a stub transport keeps createClient working on Node 18,
+// which has no global WebSocket.
+const NO_REALTIME = { realtime: { transport: class {} as never } };
+
 const ITEM_ID = '0b9c2f4e-1a2b-4c3d-8e9f-0123456789ab';
 const HASH = 'a'.repeat(64);
 
@@ -101,7 +105,7 @@ describe('splitImagePath', () => {
 });
 
 describe('imageUrls', () => {
-  const client = createClient('http://localhost:54321', 'anon-key');
+  const client = createClient('http://localhost:54321', 'anon-key', NO_REALTIME);
 
   it('returns the public object URLs for the image and its thumbnail, without transforms', () => {
     expect(imageUrls(client, `menu-images/items/${ITEM_ID}/${HASH}.webp`)).toEqual({

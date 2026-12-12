@@ -34,22 +34,29 @@ interface SubtleCryptoLike {
   digest(algorithm: string, data: Uint8Array): Promise<ArrayBuffer>;
 }
 
+/** Builds a SHA-256 hasher over the given Web Crypto (exported for tests). */
+export function createSha256Hex(getSubtle: () => SubtleCryptoLike | undefined): HashBytes {
+  return async (bytes) => {
+    const subtle = getSubtle();
+    if (!subtle) {
+      throw new AppError(
+        'Image upload is not supported on this device',
+        'UNSUPPORTED_PLATFORM',
+        'crypto.subtle is not available; pass a hash function'
+      );
+    }
+    const digest = new Uint8Array(await subtle.digest('SHA-256', bytes));
+    return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  };
+}
+
 /**
- * SHA-256 of the bytes as lowercase hex, using Web Crypto (browsers, Node 20+).
+ * SHA-256 of the bytes as lowercase hex, using Web Crypto (browsers, Node 19+).
  * Hermes (React Native) has no crypto.subtle: pass a `hash` to uploadImage() there.
  */
-export const sha256Hex: HashBytes = async (bytes) => {
-  const subtle = (globalThis as { crypto?: { subtle?: SubtleCryptoLike } }).crypto?.subtle;
-  if (!subtle) {
-    throw new AppError(
-      'Image upload is not supported on this device',
-      'UNSUPPORTED_PLATFORM',
-      'crypto.subtle is not available; pass a hash function'
-    );
-  }
-  const digest = new Uint8Array(await subtle.digest('SHA-256', bytes));
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
-};
+export const sha256Hex: HashBytes = createSha256Hex(
+  () => (globalThis as { crypto?: { subtle?: SubtleCryptoLike } }).crypto?.subtle
+);
 
 /** Scales width and height down so the longest side is at most `max`. Never upscales. */
 export function fitWithin(
