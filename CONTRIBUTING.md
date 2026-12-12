@@ -18,6 +18,8 @@ Some early branches did not follow this pattern (for example `feat/theme-01-tama
 
 ### Workflow
 
+Pick up a Jira issue only when it meets the Definition of Ready, and move it to Done only when it meets the Definition of Done. Both are in [docs/PROCESS.md](docs/PROCESS.md) (added in PM-03).
+
 1. Create a short-lived branch off `main`
 2. Make commits in [Conventional Commits](https://www.conventionalcommits.org/) format with the Jira key as the scope (see Commit Messages)
 3. Open a PR into `main`. The PR title uses the same format as a commit, for example `feat(DATA-04): add loyalty ledger schema and slim locations`
@@ -55,6 +57,12 @@ The repository's squash settings build the commit on `main` like this:
 - **Not kept:** the PR description and review comments.
 
 So write useful commit messages, and put rules and decisions into the docs or code comments, not only into the PR description. See [docs/README.md](docs/README.md#keeping-docs-current).
+
+## Bugs, Decisions and Change Requests
+
+- **Bugs** (added in QA-04): severity S1 to S4, triage, the fields every bug report needs and the device and OS test matrix are in [docs/QA.md](docs/QA.md). Jira is the source of truth; the GitHub bug form (`.github/ISSUE_TEMPLATE/bug_report.yml`) mirrors its fields.
+- **Architecture decisions** (added in PM-03): write an ADR for a framework, vendor or hard-to-undo choice, in the same PR as the decision. The ADR index and the client decision log are both in [docs/adr/README.md](docs/adr/README.md).
+- **Change requests** (added in PM-03): anything the client asks for outside the agreed scope follows the process in [docs/PROCESS.md](docs/PROCESS.md#change-requests). Nothing is built before the owner approves the estimate in writing.
 
 ## Release Strategy
 
@@ -115,6 +123,7 @@ type(scope): description
 3. Request review from the CODEOWNER(s) for the changed areas; one approval from another developer is required
 4. Address feedback in new commits (don't force-push)
 5. Squash merge once CI is green and the PR is approved
+6. Before you move the Jira issue to Done, check the [Definition of Done](docs/PROCESS.md#definition-of-done) (added in PM-03)
 
 ## Code Quality
 
