@@ -31,6 +31,7 @@ PR description is gone from `main`, so it belongs here or in the migration itsel
 - [Loyalty data model](#loyalty-data-model)
 - [Remote config: `app_config`](#remote-config-app_config)
 - [CMS content (DATA-10)](#cms-content-data-10)
+- [Store settings, hours and favourites](#store-settings-hours-and-favourites)
 - [Rules for the LOY tickets](#rules-for-the-loy-tickets)
 - [Migration lifecycle](#migration-lifecycle)
 - [Working with the hosted dev project](#working-with-the-hosted-dev-project)
@@ -340,6 +341,8 @@ other change.
    the `legal_documents` trigger re-checks `user_roles` when an API caller publishes, so
    a stale admin token can edit drafts but cannot publish. See
    [CMS content](#cms-content-data-10).
+   `store_settings` (UPDATE only) and `store_closures` follow the same pattern (added in
+   DATA-09); `favourites` is written by members, own rows only.
 7. **`service_role` skips RLS but not grants.** It is the role behind the secret
    (service-role) key. It keeps default privileges on the older tables (`profiles`,
    `user_roles`, `products`, `orders`, `order_items`), so it can write them directly. On
@@ -374,10 +377,10 @@ A request passes the grant check, then RLS, then constraints and triggers. A
 
 | Pattern | Example | Used on |
 | --- | --- | --- |
-| Own rows | `(select auth.uid()) = user_id`; older policies use `auth.uid() = id` | `profiles`, `user_roles`, `orders`, `points_ledger`, `point_balances`, `reward_redemptions`, `legal_acceptances` |
-| Staff read everything | `(select public.is_staff())`; `profiles` and `user_roles` use `public.is_staff()` | All tables except `order_items`, `locations`, `loyalty_settings`, `app_config` and the six DATA-10 CMS tables (staff are treated like members there) |
-| Public read | `to anon, authenticated using (true)` | `locations`, `loyalty_settings`, `app_config` |
-| Admin write | `to authenticated` with `using` and `with check ((select public.is_admin()))` | `app_config`; the five DATA-10 CMS tables |
+| Own rows | `(select auth.uid()) = user_id`; older policies use `auth.uid() = id` | `profiles`, `user_roles`, `orders`, `points_ledger`, `point_balances`, `reward_redemptions`, `legal_acceptances`, `favourites` (DATA-09: select, insert, delete) |
+| Staff read everything | `(select public.is_staff())`; `profiles` and `user_roles` use `public.is_staff()` | All tables except `order_items`, `locations`, `loyalty_settings`, `app_config`, the six DATA-10 CMS tables (staff are treated like members there), and (DATA-09) `store_settings`, `store_closures` and `favourites` |
+| Public read | `to anon, authenticated using (true)` | `locations`, `loyalty_settings`, `app_config`, `store_settings` (`anon` limited by column grants), `store_closures` |
+| Admin write | `to authenticated` with `using` and `with check ((select public.is_admin()))` | `app_config`; the five DATA-10 CMS tables; `store_settings` (UPDATE only), `store_closures` (DATA-09) |
 | Admins read drafts | `for select to authenticated using ((select public.is_admin()))`, next to a filtered public read | The five DATA-10 CMS tables (added in DATA-10) |
 | Public read with a filter | `is_available = true`; active, not archived and inside the date window; published (and, for legal documents, in effect) | `products`, `rewards`; DATA-10: `faq_items`, `legal_documents`, `verses`, `pages`, `home_banners` |
 | Through the parent row | `exists (select 1 from public.orders where id = order_items.order_id and user_id = auth.uid())` | `order_items` |
@@ -411,6 +414,9 @@ of once per row. The newer policies do this.
 | `home_banners` | published rows inside `starts_at`/`ends_at` | same | same (admins and owners: all) | Same as `faq_items` | CMS (planned, CMS-04). Added in DATA-10 |
 | `legal_documents` | published versions in effect | same | same (admins and owners: all, drafts and scheduled included) | Admins and owners: INSERT, and UPDATE or DELETE of drafts only (a trigger refuses changes to published rows, 23001) | CMS (planned, CMS-04). Added in DATA-10 |
 | `legal_acceptances` | nothing (no grants) | own rows | own rows (admins and owners: all) | Member INSERT of own row, only `user_id`, `legal_document_id`, `app_version`, for a published document; no UPDATE or DELETE grant | The app at sign-up (AUTH-01) and on re-acceptance. Added in DATA-10 |
+| `store_settings` (DATA-09) | the `store_public` columns only | all | all | UPDATE by admins and owners only; no INSERT or DELETE for any role (singleton) | SQL for now; A5 admin later |
+| `store_closures` (DATA-09) | all | all | all | INSERT, UPDATE and DELETE by admins and owners only | SQL for now; A5 admin later |
+| `favourites` (DATA-09) | nothing (no grants) | own rows | own rows only (no staff policy) | member INSERT and DELETE of own rows; no UPDATE | The app, directly |
 
 ### Functions in `public` and `private`
 
@@ -429,12 +435,16 @@ of once per row. The newer policies do this.
 | `public.list_users_missing_legal_acceptance(p_doc_type, p_at)` | definer | `authenticated`; refuses non-admins after re-checking `user_roles` | Members who have not accepted the current version (DATA-10) |
 | `public.random_active_verse()` | invoker | `anon`, `authenticated`, `service_role` | Weighted random active verse for the loading screen (DATA-10) |
 | `private.enforce_legal_documents_immutable()` | invoker | trigger on `legal_documents` | Stamp `published_at` on publish; block changes to published rows (DATA-10) |
+| `public.is_store_open(p_at)`, `public.next_open_at(p_at)` (DATA-09) | invoker | `anon`, `authenticated`, `service_role` | Is the ordering store open; when it next opens |
+| `public.list_favourites()` (DATA-09) | invoker | `authenticated`, `service_role` | The caller's favourites without archived items |
+| `private.is_valid_weekly_hours(p_hours)` (DATA-09) | invoker | none (used by the `locations_hours_valid` check) | Validate the hours JSON shape |
 
 Every function sets `search_path = ''` and schema-qualifies what it touches. The generated
 types list the functions clients can call: the three helpers, `set_user_role`,
 `current_loyalty_settings`, `get_my_points_summary` and `list_my_points_history` (and the
-DATA-13 sample `raise_sample_error`), and (added in DATA-10) `current_legal_document`,
-`list_users_missing_legal_acceptance` and `random_active_verse`.
+DATA-13 sample `raise_sample_error`), (added in DATA-10) `current_legal_document`,
+`list_users_missing_legal_acceptance` and `random_active_verse`, and (DATA-09)
+`is_store_open`, `next_open_at` and `list_favourites`.
 
 ## Schema reference
 
@@ -448,6 +458,9 @@ erDiagram
   products ||--o{ order_items : "product_id"
   profiles |o--o{ points_ledger : "user_id, set null"
   locations |o--o{ points_ledger : "location_id"
+  locations |o--o| store_settings : "location_id, restrict"
+  locations ||--o{ store_closures : "location_id, cascade"
+  profiles ||--o{ favourites : "user_id, cascade"
   loyalty_settings |o--o{ points_ledger : "settings_version_id"
   points_ledger |o--o| points_ledger : "reversal_of"
   profiles ||--o| point_balances : "user_id, cascade"
@@ -580,7 +593,7 @@ keys either and are not drawn.
 | `products` | Menu items | `price` in cents, `price >= 0` | DATA-01 |
 | `orders` | Customer orders | `user_id` references `profiles` (on delete cascade); `total_amount >= 0`, `points_earned >= 0` | DATA-01, DATA-04 |
 | `order_items` | Order lines | `quantity > 0`, `unit_price >= 0`, deleted with the order | DATA-01 |
-| `locations` | Stores | E.164 phone; `timezone` defaults to `America/Edmonton`; `hours` as JSON in the store's time zone; ordering off by default | DATA-18 (slim) |
+| `locations` | Stores | E.164 phone; `timezone` defaults to `America/Edmonton`; `hours` as JSON in the store's time zone, shape checked by `locations_hours_valid` (`NOT VALID`, DATA-09); ordering off by default | DATA-18 (slim) |
 | `loyalty_settings` | Versioned programme rules | Unique `effective_from`; one `-infinity` placeholder baseline | DATA-04 |
 | `points_ledger` | Every change to a member's points | Append-only; see below | DATA-04 |
 | `point_balances` | One chain-wide balance per member | All three counters `>= 0`; no location column | DATA-04 |
@@ -593,6 +606,9 @@ keys either and are not drawn.
 | `verses` | Loading-screen verses | `weight` 1 to 1000; `translation_code` and `licence_note` required | DATA-10 |
 | `pages` | Static pages by slug | Slug lowercase kebab-case, unique per locale; `body_md` Markdown only | DATA-10 |
 | `home_banners` | Home tab banners | `deep_link` allow-list; `starts_at < ends_at`; label and link both set or both null | DATA-10 |
+| `store_settings` | Store settings singleton | `id = 1` only; contact email, social links, pickup slot length, orders per slot; `location_id` is the ordering store | DATA-09 |
+| `store_closures` | Holidays and private events | All day or a time range on one local date; deleted with the location | DATA-09 |
+| `favourites` | Member favourite menu items | Primary key `(user_id, menu_item_id)`; deleted with the profile | DATA-09 |
 | `private.job_runs` | Log for scheduled jobs | Status `running`, `success` or `error`; no job writes it yet | DATA-01 |
 
 The money and points checks on `products`, `orders` and `order_items` were added
@@ -915,6 +931,8 @@ DATA-18 was done "slim": Sisig has one store, so there is one `locations` row.
 - Locally, `supabase/seed.sql` inserts `PLACEHOLDER Sisig Edmonton` (id
   `10ca7100-0000-4000-8000-000000000001`, Edmonton coordinates, `America/Edmonton`, empty
   hours, ordering off). The seed comment says not to add a second store.
+- DATA-09: the seed also points `store_settings.location_id` at this store. On hosted dev
+  the `create_store_settings` migration links it, because it is the only location.
 - On hosted dev the same row was inserted by hand, because the seed is not re-run there.
 - Real store data comes from the client.
 - Deferred until a second store exists: per-location staff RLS (DATA-18 AC4) and
@@ -1070,6 +1088,110 @@ three published FAQ items, one unpublished draft per legal document type (versio
 `en-CA`), one active verse marked "translation TBD", and the `about` and `contact` pages
 plus a draft `kurt` slug. None of it is real content.
 
+## Store settings, hours and favourites
+
+Added in DATA-09. DATA-09 lists the store's operational settings. Most already existed, so
+DATA-09 adds only what was missing and does not copy columns:
+
+| Ticket field | Where it lives |
+| --- | --- |
+| Display name, address, phone, timezone | `locations.name`, `address`, `phone_e164`, `timezone` (DATA-18) |
+| Weekly hours (several ranges per weekday) | `locations.hours` (DATA-18), shape checked by `locations_hours_valid` (DATA-09) |
+| Pickup lead time | `locations.pickup_lead_time_minutes` (DATA-18) |
+| Uber Eats URL, ordering kill switch | `app_config.uber_eats_url` and `app_config.ordering_enabled` (PLAT-06), which the app reads; `locations` has unread copies |
+| Minimum app versions | `app_config.min_supported_version_ios` / `_android` (PLAT-06) |
+| Contact email, social links, pickup slot length, orders per slot | `store_settings` (DATA-09) |
+| Closures | `store_closures` (DATA-09) |
+
+The ticket's `America/Toronto` default time zone is pending Q-A2-01. `locations.timezone`
+still defaults to `America/Edmonton`; DATA-09 does not change it. Per-location settings with
+a chain fallback stay deferred (DATA-18 AC5).
+
+### `store_settings`: the singleton
+
+- Exactly one row: `id` is always 1 (`store_settings_id_singleton`), the migration inserts
+  the row, and no API role may INSERT or DELETE.
+- `location_id` is the store the app orders from. `is_store_open` and `next_open_at` read
+  its hours and closures. When it is NULL the store counts as closed. Locally the seed sets
+  it to the placeholder store; on hosted dev the migration links the single location.
+- `contact_email` (format check), `social_links` (object of name to `https://` URL; only the
+  scheme is checked, not the host, unlike the official-host check the app applies to
+  `app_config` links),
+  `pickup_slot_minutes` (5 to 240, default 15), `max_orders_per_slot` (NULL = no cap, owner
+  to confirm).
+- Everyone reads it; only admins update it (`is_admin()`, through RLS, like `app_config`).
+  `anon` has column-level SELECT on only `location_id`, `contact_email`, `social_links` and
+  `pickup_slot_minutes`, so `anon` reads it through `store_public` and gets 42501 on
+  `select *`.
+
+### `store_public`: the public view
+
+One row: the singleton joined to its location. Columns: `location_id`, `name`, `address`,
+`latitude`, `longitude`, `timezone`, `phone_e164`, `contact_email`, `social_links`, `hours`,
+`pickup_lead_time_minutes`, `pickup_slot_minutes`. It runs as the caller
+(`security_invoker = true`), so the grants above apply. It leaves out
+`max_orders_per_slot`, the POS identifiers, and `ordering_enabled` and `uber_eats_url`
+(read those from `app_config`). `public.locations` itself stays fully readable by `anon`,
+as DATA-18 set it up.
+
+### Hours, closures and `is_store_open`
+
+`locations.hours` shape: `{"mon":[{"open":"HH:MM","close":"HH:MM"}], ...}` with keys `mon`
+to `sun`. A missing day is closed. A range whose `close` is before its `open` runs past
+midnight (`"close":"00:00"` means until midnight). Overlapping ranges combine. The check
+`locations_hours_valid` calls `private.is_valid_weekly_hours` and was added `NOT VALID`.
+
+`store_closures` rows belong to a location and a local date: all day, or a time range
+`[starts_at, ends_at)` on that date (no overnight closures; use two rows). Everyone reads
+them; admins insert, update and delete them through RLS.
+
+`public.is_store_open(p_at timestamptz default now())`, in the store's local time:
+
+- A range belongs to the business date of its weekday key and covers `[open, close)`, plus a
+  day when it runs overnight. The open time counts as open, the close time as closed.
+- An all-day closure on date D cancels every range that starts on D, including the part
+  after midnight. Saturday night's after-midnight hours still run on a closed Sunday
+  (business-day rule; owner to confirm).
+- A time-range closure blocks that clock window on its date.
+- Daylight saving time: the instant is converted to local clock time first, so the skipped
+  spring hour never occurs and the repeated autumn hour counts as open both times when it
+  is inside a range. Note: the time zone data in Postgres keeps `America/Edmonton` on UTC-6
+  all year from November 2026 (Alberta's permanent daylight time), so an Edmonton store has
+  no DST change. The DST tests use `America/Toronto`.
+- It does not read `ordering_enabled`. ORD-02 combines it with the kill switches and raises
+  `STORE_CLOSED` (SS011).
+
+`public.next_open_at(p_at timestamptz default now())` returns `p_at` when the store is open,
+otherwise the next instant `is_store_open` is true within 90 local days, otherwise NULL.
+
+Both run as the caller and `anon` may call them. To change hours or add a closure before the
+admin screens exist (SQL editor):
+
+```sql
+update public.locations
+set hours = '{"mon":[{"open":"11:00","close":"21:00"}],"fri":[{"open":"11:00","close":"01:00"}]}',
+    updated_at = now()
+where id = (select location_id from public.store_settings);
+
+insert into public.store_closures (location_id, closure_date, reason)
+values ((select location_id from public.store_settings), '2027-12-25', 'Christmas Day');
+```
+
+### Favourites
+
+`public.favourites` has one row per member and menu item (primary key
+`(user_id, menu_item_id)`), with `created_at`. `user_id` defaults to `auth.uid()`.
+
+- Members read, add and remove only their own rows, writing the table directly. There is
+  no UPDATE. Staff and admins get no policy: favourites are personal data.
+- Adding twice is idempotent with `on conflict do nothing`. In supabase-js:
+  `upsert({ menu_item_id }, { onConflict: 'user_id,menu_item_id', ignoreDuplicates: true })`.
+- Rows are deleted with the member's profile, and with the menu item if it is ever hard
+  deleted. Archiving an item keeps the rows.
+- `public.list_favourites()` returns the caller's `menu_item_id` and `created_at`, newest
+  first, without archived items and without items in hidden or archived categories.
+  Sold-out items stay in the list. Read the item details from `menu_public`.
+
 ## Rules for the LOY tickets
 
 These rules apply to LOY-01 (earning), LOY-03 (redemption), LOY-04 (reversals and
@@ -1208,6 +1330,13 @@ select 'order_items.unit_price', count(*) from public.order_items where unit_pri
 
 Every count must be 0 before `alter table ... validate constraint ...` runs.
 
+`locations_hours_valid` (added in DATA-09) is also `NOT VALID`. List the rows it would reject
+before a migration validates it:
+
+```sql
+select id, hours from public.locations where not private.is_valid_weekly_hours(hours);
+```
+
 ## Working with the hosted dev project
 
 The Supabase CLI 2.122.0 is a root devDependency (locked in `pnpm-lock.yaml`), so run it as
@@ -1343,8 +1472,10 @@ Things to know about the types:
 - Timestamps are `string`. `loyalty_settings.effective_from` can be `"-infinity"`.
 - Columns with a default are optional in `Insert`.
 - `Functions` lists `is_staff`, `is_admin`, `is_owner`, `set_user_role`,
-  `current_loyalty_settings`, and (added in DATA-10) `current_legal_document`,
-  `list_users_missing_legal_acceptance` and `random_active_verse`.
+  `current_loyalty_settings`, (added in DATA-10) `current_legal_document`,
+  `list_users_missing_legal_acceptance` and `random_active_verse`, and (DATA-09)
+  `is_store_open`, `next_open_at` and `list_favourites`.
+- `Views` lists `store_public` (DATA-09).
 
 ## Edge Functions
 
@@ -1415,6 +1546,8 @@ and run in file-name order.
 | `13_post_points.sql` | LOY-01: `post_points` is definer with an empty `search_path`, and no API role can run it; idempotent replay (earn and spend) and `IDEMPOTENCY_CONFLICT`; `INSUFFICIENT_POINTS` and `NEGATIVE_BALANCE` write nothing; settings version on earn rows, including `p_event_at`; every sign rule; input validation; actor re-check; counters; expiry keeps `last_activity_at`; reversals; balance equals the sum of deltas |
 | `14_points_summary_history.sql` | LOY-02: grants (`anon` refused); summary for zero, mid, exact-cost and above-every-reward members, hidden rewards, inactivity expiry; staff get their own; history pages of 20 in stable order with no duplicates when a row arrives between fetches; limit and cursor validation; members and staff see only their own rows; labels, store, archived reward names, reversal links; `point_balances` published to Realtime |
 | `16_cms_content.sql` | DATA-10: the PLACEHOLDER seed; columns, enum, RLS, policy sets and grants of the six CMS tables; Markdown-only, locale, slug, window and deep-link checks; `anon`, member and admin visibility of drafts, scheduled and expired rows; admin-only writes; published legal documents immutable for admins and `postgres`; publishing refuses a past `effective_at` and re-checks `user_roles`; `javascript:` Markdown links rejected; `current_legal_document` switching at `effective_at`; own-row acceptances, server `accepted_at`, the missing-acceptance list (locale fallback, role re-check); acceptances deleted with the member; weighted `random_active_verse` |
+| `13_store_settings.sql` | Added in DATA-09. Singleton (`id` check, primary key, no insert or delete for admins); constraints on settings, closures and `locations.hours`; `anon` reads only the `store_public` fields; customer and admin writes; `is_store_open` for normal hours, overnight ranges, closures and both 2027 DST change dates; `next_open_at` |
+| `13_favourites.sql` | Added in DATA-09. Structure, grants and policies; `anon` refused; own rows only; a repeated add with `on conflict do nothing` leaves one row; `list_favourites` drops archived items and hidden categories (also for staff); deleting a member deletes their favourites |
 
 How the tests work:
 
