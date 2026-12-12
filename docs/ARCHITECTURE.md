@@ -31,7 +31,7 @@ Sisig is a mobile-first rewards and ordering app. The repository is a pnpm works
 |------|------|------------------|
 | Mobile app | `apps/mobile` | Expo SDK 51 (React Native 0.74, React 18.2), Expo Router 3, TypeScript strict mode. Runs as a development build (a "dev client": a debug build of the app with Expo's developer tools). Expo Go is not supported. |
 | Admin app | `apps/admin` | A `package.json` only. Every script echoes a placeholder message. The scaffold is planned (ADM-01). [ADR 0001](adr/0001-admin-web-framework.md) proposes a Vite + React SPA on Vercel, pending the owner's acceptance (added in ADM-05). |
-| `@sisig/ui` | `packages/ui` | Brand tokens, Tamagui config, theme hooks, and the `Button`, `Text` and `TextInput` components. |
+| `@sisig/ui` | `packages/ui` | Brand tokens, Tamagui config, theme hooks, the core UI kit (THEME-02), and overlays and feedback states (Sheet, Dialog, Toast, skeletons, empty/error states; THEME-04). |
 | `@sisig/api` | `packages/api` | Supabase client factory, error normalisation, QueryClient factory, query keys, persistence allowlist, menu query hooks, order and redeem mutations, generated database types. |
 | `@sisig/claude` | `packages/claude` | A wrapper around `@anthropic-ai/sdk` plus helper functions. No screen calls it yet (see [Claude Integration](#claude-integration)). |
 | `@sisig/config` | `packages/config` | Shared `tsconfig.json`, ESLint and Prettier config. |
@@ -618,11 +618,36 @@ Feature screens (and admin via THEME-07) build on these primitives from `@sisig/
 - `FormField` errors are announced: the error container is an Android polite live region (TalkBack), and on iOS the message is sent with `AccessibilityInfo.announceForAccessibility`, because VoiceOver has no live regions. The control's accessibility label also includes the current error.
 - All text goes through `Text`/`TextInput`, so OS font scaling stays on and capped at `FONT_SCALE_CAP`.
 
-**Haptics:** primary `Button` presses call `useHaptics().impactLight()`. The default is a no-op because expo-haptics is a native module and is not installed yet. UXQ-08 wires it by wrapping the app in `HapticsProvider`.
+**Haptics:** primary `Button` presses call `useHaptics().impactLight()`, and THEME-04 toasts call `notificationSuccess()` / `notificationError()`. The default is a no-op because expo-haptics is a native module and is not installed yet. UXQ-08 wires it by wrapping the app in `HapticsProvider` (methods it leaves out stay no-ops).
 
 **Formatting:** `formatPoints` (`1250` -> `'1,250 pts'`) and `formatPrice` (integer cents, `1499` -> `'$14.99'`, en-CA/CAD) live in `packages/ui/src/format/format.ts` until PLAT-09 centralises formatters.
 
 **Safe area:** `react-native-safe-area-context` is a peer dependency of `@sisig/ui` (already in the dev client). expo-router's root provides the `SafeAreaProvider`.
+
+### THEME-04: Feedback and Overlays
+
+Added in THEME-04. Built from the THEME-02 kit and React Native core (`Modal`, `Animated`, `PanResponder`, `Keyboard`, `AccessibilityInfo`), so no new dependency or dev client rebuild. Nothing is wired into app screens yet: PLAT-07 mounts `ToastProvider` and `OfflineBanner` and uses the states.
+
+| Component | Path | Use |
+|-----------|------|-----|
+| `Sheet` | `src/overlays/Sheet.tsx` | Bottom sheet for item options and redeem confirmation. `snapPoints` (fractions of the space under the top inset, default `[0.5, 0.9]`; sorted ascending, equal heights merged, and the indices of `initialSnapIndex` and `onSnapChange` refer to that ascending list), pinned `footer`. |
+| `Dialog` | `src/overlays/Dialog.tsx` | Destructive confirmation (delete account, cancel order). Required verb-first `confirmLabel` and `cancelLabel`. |
+| `ToastProvider`, `useToast` | `src/overlays/Toast.tsx` | `useToast().show({ message, variant: 'success' \| 'error' \| 'info' })`, `dismiss(id?)`. `bottomOffset` on the provider lifts toasts above a tab bar. The API object keeps its identity, so it is safe in effect dependencies. |
+| `Skeleton`, `SkeletonLayout` | `src/feedback/Skeleton.tsx` | `variant` `list` (ListItem rows), `card` (Card), `detail` (hero, title, text). |
+| `Spinner` | `src/feedback/Spinner.tsx` | Themed `ActivityIndicator`, announced as a busy progress bar. |
+| `EmptyState`, `ErrorState` | `src/feedback/` | `illustration`, `title`, `body` and a required action (`action` / `onRetry`). |
+| `OfflineBanner` | `src/feedback/OfflineBanner.tsx` | Presentational: the caller passes `visible`; PLAT-07 owns connectivity. |
+| `useReduceMotion` | `src/useReduceMotion.ts` | The OS Reduce Motion setting, live, from one app-wide subscription. |
+
+**Behaviour and accessibility rules:**
+- **Sheet:** drag the handle or header between snap points; releasing it below 75% of the lowest snap height (a drag down of more than a quarter of it), or a fast fling down from the lowest snap point, closes the sheet. If the parent keeps it open, it springs back. Screen-reader users resize with the adjustable handle (swipe up/down) and close with the Close button, the VoiceOver escape gesture or the Android back button. On iOS the sheet moves above the keyboard (including QuickType and hardware-keyboard frame changes); on Android the Modal window resizes itself. The snap maths (`sheetMath.ts`) and the pan handlers are unit tested; the real gesture, keyboard behaviour and Android top inset need a device check.
+- **Dialog:** only the confirm button runs `onConfirm`. Cancel, the backdrop, the escape gesture and the back button all cancel, and none of them work while an async confirm is running. Focus starts on the title and the cancel button comes before the destructive one.
+- **Focus trap:** Sheet and Dialog render in a `Modal`, a separate window that VoiceOver and TalkBack cannot leave; the panel also sets `accessibilityViewIsModal` for VoiceOver. When the Modal has been presented (`onShow`, or straight away when reopened during its close animation), screen-reader focus moves to the title. Focus is not restored to the trigger on close (React Native has no API for the focused element).
+- **Toast:** one toast at a time, and taps pass through it (it has no actions); later ones queue in order and never overlap. Defaults are 4 s (6 s for errors), stretched to Android's accessibility timeout setting. When a toast appears, success and error play the matching haptic. Screen readers announce it: VoiceOver through `announceForAccessibility`, TalkBack through an always-mounted live region (assertive for errors). Toasts render under an open `Modal`, so show "Points added!" after the redeem sheet closes.
+- **Reduced motion:** Sheet, Dialog and Toast appear and disappear without sliding, fading or scaling, and skeletons do not pulse. Skeletons use an opacity pulse, not a moving shimmer. `Spinner` is the system indicator and keeps spinning.
+- **Skeletons are hidden from screen readers.** The screen says it is loading in its own way (for example `Spinner`).
+- **Copy:** error and empty states always have an action. `ErrorState` defaults to "We couldn't load this" / "Something went wrong on our end. Please try again." / "Try again", and announces its title and body when it appears (on both platforms, because it mounts in place of content and has no pre-mounted live region). Copy never blames the user.
+- **`scrim` token:** a translucent backdrop colour in both themes (`brand.ts`). It is decorative and never under text, so the contrast test leaves it out, as it does `border`.
 
 ---
 

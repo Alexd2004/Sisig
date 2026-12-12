@@ -2,7 +2,8 @@ import { useCallback, useRef, useState } from 'react';
 
 export type PressHandler = () => void | Promise<unknown>;
 
-function isThenable(value: unknown): value is PromiseLike<unknown> {
+/** True for a promise or any other thenable. */
+export function isThenable(value: unknown): value is PromiseLike<unknown> {
   return (
     typeof value === 'object' &&
     value !== null &&

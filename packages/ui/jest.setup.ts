@@ -16,3 +16,15 @@ jest.mock('react-native-safe-area-context', () => {
     initialWindowMetrics: { insets, frame },
   };
 });
+
+// React Native's Jest setup mocks AccessibilityInfo with bare jest.fn()s that return undefined.
+// Give the methods the kit chains on (THEME-04: reduced motion, toast timeouts) real return
+// shapes. Tests that change them reset them with mockReduceMotion from src/test-utils.
+{
+  const { AccessibilityInfo } = jest.requireActual('react-native');
+  (AccessibilityInfo.isReduceMotionEnabled as jest.Mock).mockResolvedValue(false);
+  (AccessibilityInfo.addEventListener as jest.Mock).mockReturnValue({ remove: jest.fn() });
+  (AccessibilityInfo.getRecommendedTimeoutMillis as jest.Mock).mockImplementation(
+    (original: number) => Promise.resolve(original)
+  );
+}

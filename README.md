@@ -66,7 +66,7 @@ Sisig/
 │   └── admin/           # Placeholder scripts only; framework chosen in ADM-01
 ├── packages/
 │   ├── api/             # @sisig/api: Supabase client, query keys and hooks, generated database types
-│   ├── ui/              # @sisig/ui: Tamagui theme, brand tokens, Button, Text, TextInput
+│   ├── ui/              # @sisig/ui: Tamagui theme, brand tokens, UI kit, overlays and feedback states
 │   ├── claude/          # @sisig/claude: Claude API client and helpers
 │   └── config/          # @sisig/config: shared ESLint, Prettier and TypeScript config
 ├── supabase/            # config.toml, migrations/, tests/database/ (pgTAP), functions/ (Edge Functions), seed.sql
