@@ -22,6 +22,7 @@
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local --schema public > packages/api/src/database.types.ts.tmp && test -s packages/api/src/database.types.ts.tmp && mv packages/api/src/database.types.ts.tmp packages/api/src/database.types.ts || { rm -f packages/api/src/database.types.ts.tmp; exit 1; }",
     "db:test": "supabase test db",
+    "db:test:concurrency": "bash supabase/tests/concurrency/post_points_concurrency.sh",
     "db:lint": "supabase db lint --local --schema public,private --fail-on error",
     "db:new": "supabase migration new"
   },

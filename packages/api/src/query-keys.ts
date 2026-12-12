@@ -21,8 +21,12 @@ export const keys = {
   },
   loyalty: {
     all: () => ['loyalty'] as const,
+    // Points summary (LOY-02 get_my_points_summary). Personal: never persisted.
     points: () => ['loyalty', 'points'] as const,
+    // Points history pages (LOY-02 list_my_points_history). Personal: never persisted.
     transactions: () => ['loyalty', 'transactions'] as const,
+    // One points history list (LOY-02), under transactions() so prefix invalidation covers it.
+    history: (params: { limit: number }) => ['loyalty', 'transactions', params] as const,
     rewards: () => ['loyalty', 'rewards'] as const,
   },
   config: {

@@ -21,6 +21,11 @@ query keys and the error codes. Database rules are in
   (`apps/mobile/src/cms/useCms.ts`), because a hook exported from this package resolves a
   different React copy. Render bodies with `CmsContent` from `@sisig/ui`. See
   [ARCHITECTURE.md](../../docs/ARCHITECTURE.md#more-06-cms-content-renderer).
+- Points (added in LOY-02): `pointsSummaryQueryOptions` / `usePointsSummary`,
+  `pointsHistoryInfiniteQueryOptions` / `usePointsHistory` (keyset pages of 20),
+  their zod schemas, `invalidatePoints` and `subscribePointBalance` (Realtime on the
+  member's own `point_balances` row). In `apps/mobile`, use the options with the
+  app's own `useQuery` / `useInfiniteQuery`.
 - Errors: `normalizeError`, `normalizeErrorAsync`, `AppError`, `DomainError`,
   `isDomainError`, `DOMAIN_ERRORS` and `isRetryableError`.
 

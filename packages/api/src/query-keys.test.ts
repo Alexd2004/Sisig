@@ -16,6 +16,7 @@ describe('shouldPersistQuery', () => {
   it.each([
     ['loyalty points', keys.loyalty.points()],
     ['loyalty transactions', keys.loyalty.transactions()],
+    ['loyalty points history', keys.loyalty.history({ limit: 20 })],
     ['profile', keys.profile.me()],
     ['orders', keys.orders.list()],
     ['auth session', keys.auth.session()],

@@ -23,6 +23,29 @@ export {
   useProduct,
   menuCategoriesQueryOptions,
 } from './hooks/useMenu';
+export {
+  POINTS_HISTORY_MAX_PAGE_SIZE,
+  POINTS_HISTORY_PAGE_SIZE,
+  POINTS_STALE_TIME,
+  fetchPointsHistoryPage,
+  fetchPointsSummary,
+  invalidatePoints,
+  pointsHistoryInfiniteQueryOptions,
+  pointsHistoryPageInputSchema,
+  pointsHistoryRowSchema,
+  pointsSummaryQueryOptions,
+  pointsSummarySchema,
+  usePointsHistory,
+  usePointsSummary,
+} from './hooks/usePoints';
+export type {
+  PointsHistoryCursor,
+  PointsHistoryPageInput,
+  PointsHistoryRow,
+  PointsSourceType,
+  PointsSummary,
+} from './hooks/usePoints';
+export { subscribePointBalance } from './loyalty-realtime';
 export { DEFAULT_APP_CONFIG, appConfigQueryOptions, parseAppConfig } from './remote-config';
 export type {
   AppConfig,
