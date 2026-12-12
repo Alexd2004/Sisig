@@ -87,3 +87,19 @@ export type { AppColors } from './theme/hooks';
 export { brandFonts, darkTheme, FONT_SCALE_CAP, lightTheme } from './theme/brand';
 export { tamaguiConfig } from './tamagui.config';
 export { TamaguiProvider, Theme } from '@tamagui/core';
+
+// Icons, images and illustrations (THEME-05)
+export { Icon, ICON_SIZES } from './icons/Icon';
+export type { IconProps, IconSize } from './icons/Icon';
+export { TabIcon, TAB_ICON_COLORS, TAB_ICON_STROKE } from './icons/TabIcon';
+export type { TabIconProps } from './icons/TabIcon';
+export { ICONS, PLACEHOLDER_ICON_NAMES } from './icons/registry';
+export type { IconName } from './icons/registry';
+export { AppImage, IMAGE_FALLBACK_TEXT, IMAGE_PRESETS } from './images/AppImage';
+export type { AppImageProps, ImagePreset } from './images/AppImage';
+export { ImageConfigProvider, useImageConfig } from './images/ImageConfigProvider';
+export type { ImageConfig } from './images/ImageConfigProvider';
+export { storageImageUrl, toPixels } from './images/imageUrl';
+export type { ImageRequestSize, ImageResize, StorageImageOptions } from './images/imageUrl';
+export { Illustration, ILLUSTRATION_NAMES } from './illustrations/Illustration';
+export type { IllustrationName, IllustrationProps } from './illustrations/Illustration';

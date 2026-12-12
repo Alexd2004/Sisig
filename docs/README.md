@@ -19,6 +19,7 @@ This is the index of the developer docs for the Sisig Eh! rewards app monorepo. 
 | [docs/runbooks/remote-config.md](./runbooks/remote-config.md) | Runbook: switch off ordering or receipt scanning, force or recommend an app update, show an announcement, with the SQL for each | Whoever handles a POS outage, a critical bug or a release |
 | [docs/DEVOPS-02-CI.md](./DEVOPS-02-CI.md) | The GitHub Actions workflows: triggers, jobs, steps, caches, branch protection, CI failures | Anyone whose PR fails CI; repo admins |
 | [docs/DEPENDENCY-UPDATES.md](./DEPENDENCY-UPDATES.md) | Renovate update groups and automerge, weekly Dependabot alert triage, the Expo SDK upgrade policy and the Apple/Google store deadline calendar (added in DEVOPS-08) | Anyone merging dependency PRs or planning an SDK upgrade or store submission |
+| [docs/licences.md](./licences.md) | Source and licence of every icon set, icon and illustration in the apps (added in THEME-05) | Anyone adding icons, illustrations or images; release and legal review |
 | [supabase/README.md](../supabase/README.md) | The local Supabase stack: `db:*` commands, folder layout, schema, migrations, generated types, tests, Edge Functions | Developers working on the database |
 | [supabase/CONVENTIONS.md](../supabase/CONVENTIONS.md) | Rules for migrations, naming, schemas, policies, `SECURITY DEFINER` functions, Edge Functions and database tests | Database authors and reviewers |
 | [apps/mobile/README.md](../apps/mobile/README.md) | The Expo mobile app: folder structure, routing, scripts, tests | Mobile developers |
