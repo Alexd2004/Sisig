@@ -10,6 +10,7 @@ This is the index of the developer docs for the Sisig Eh! rewards app monorepo. 
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Branch names, commit messages, the PR process, required checks, database changes, data layer rules, releases | Everyone who opens a pull request |
 | [docs/LOCAL-DEVELOPMENT.md](./LOCAL-DEVELOPMENT.md) | Mac setup from a clean clone: JDK 17, Android SDK, emulator, dev client, hosted Supabase; the daily routine; troubleshooting | New developers; anyone running the app |
 | [docs/ARCHITECTURE.md](./ARCHITECTURE.md) | System design: database, navigation, theme and data layer, and the decisions behind them | Developers changing how parts fit together; reviewers |
+| [docs/HAPTICS.md](./HAPTICS.md) | Haptic conventions: which interaction plays which feedback, the `useHaptics().play()` wrapper, OS settings and the Android gap (added in UXQ-08) | Mobile developers adding interactions |
 | [docs/SUPABASE.md](./SUPABASE.md) | The hosted Supabase dev project: CLI login and link, applying migrations with `supabase db push`, destructive migrations | Anyone who changes the database or applies migrations |
 | [docs/PROCESS.md](./PROCESS.md) | Team roles, Definition of Ready, Definition of Done, the change-request process and scope baseline (added in PM-03) | Everyone; the sprint facilitator |
 | [docs/CHANGE-REQUEST-TEMPLATE.md](./CHANGE-REQUEST-TEMPLATE.md) | The form for a client change request: request, impact estimate, written approval (added in PM-03) | The sprint facilitator; the client approver |

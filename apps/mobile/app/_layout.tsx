@@ -6,6 +6,7 @@ import { Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { AppThemeProvider } from '../src/components/AppThemeProvider';
 import { ForcedUpdateScreen } from '../src/components/ForcedUpdateScreen';
+import { AppHapticsProvider } from '../src/haptics/AppHapticsProvider';
 import { RemoteConfigProvider, useRemoteConfig } from '../src/config/remote-config';
 import { SessionProvider, useSession, type SessionStatus } from '../src/session/session';
 import { createSupabaseSessionSource } from '../src/session/supabase-source';
@@ -21,13 +22,15 @@ const sessionSource = createSupabaseSessionSource(supabase, queryClient);
 export default function RootLayout(): JSX.Element {
   return (
     <AppThemeProvider>
-      <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
-        <RemoteConfigProvider client={supabase}>
-          <SessionProvider source={sessionSource}>
-            <RootNavigator />
-          </SessionProvider>
-        </RemoteConfigProvider>
-      </PersistQueryClientProvider>
+      <AppHapticsProvider>
+        <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+          <RemoteConfigProvider client={supabase}>
+            <SessionProvider source={sessionSource}>
+              <RootNavigator />
+            </SessionProvider>
+          </RemoteConfigProvider>
+        </PersistQueryClientProvider>
+      </AppHapticsProvider>
     </AppThemeProvider>
   );
 }
