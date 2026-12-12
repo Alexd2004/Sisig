@@ -112,6 +112,10 @@ jobs:
       - name: Run pgTAP tests
         run: pnpm db:test
 
+      # LOY-01: parallel postings keep balance = sum of ledger deltas (psql is on the runner).
+      - name: Run points concurrency test
+        run: pnpm db:test:concurrency
+
       - name: Lint database schema
         run: pnpm db:lint
 
