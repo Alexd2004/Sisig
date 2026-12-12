@@ -246,7 +246,7 @@ Guests can browse Home, Order and More. Rewards and Code show a sign-in prompt i
 
 ### Tabs
 
-- Five tabs: Home, Order, Rewards, Code, More. Each has a `tabBarAccessibilityLabel` (for example "Rewards tab") and a Material Community icon.
+- Five tabs: Home, Order, Rewards, Code, More. Each has a `tabBarAccessibilityLabel` (for example "Rewards tab") and a `TabIcon` from `@sisig/ui` (THEME-05) that draws the active tab in `primary` with a heavier stroke.
 - The Tabs layout hides its own header. Each tab's Stack draws the header with colours from `useStackScreenOptions` (`src/navigation/stack-options.ts`).
 - Tapping the active tab pops that tab's stack to its root. `popTabStackToRoot` (`src/navigation/pop-to-root.ts`) dispatches `POP_TO_TOP` to the nested stack only, so other tabs keep their stacks.
 - The More tab shows Sign In (opens `/login` with `returnTo=/more`) or Sign Out (calls `useSession().signOut`). Its other menu items only log to the console for now.
@@ -648,6 +648,57 @@ Added in THEME-04. Built from the THEME-02 kit and React Native core (`Modal`, `
 - **Skeletons are hidden from screen readers.** The screen says it is loading in its own way (for example `Spinner`).
 - **Copy:** error and empty states always have an action. `ErrorState` defaults to "We couldn't load this" / "Something went wrong on our end. Please try again." / "Try again", and announces its title and body when it appears (on both platforms, because it mounts in place of content and has no pre-mounted live region). Copy never blames the user.
 - **`scrim` token:** a translucent backdrop colour in both themes (`brand.ts`). It is decorative and never under text, so the contrast test leaves it out, as it does `border`.
+
+### THEME-05: Icons, Images and Illustrations
+
+Added in THEME-05. All of it is exported from `@sisig/ui`. Licences for every icon and illustration are in [licences.md](licences.md).
+
+**New native modules.** THEME-05 adds `react-native-svg` (15.2.0) and `expo-image` (~1.13.0), the versions Expo SDK 51 expects. Both are peer dependencies of `@sisig/ui` and dependencies of `apps/mobile`. Rebuild the dev client (`expo run:android`) after pulling this change; an older dev client fails with an "RNSVG" or "ExpoImage" native view error.
+
+#### Icons
+
+```tsx
+<Icon name="pointsCoin" size="md" color="accent" accessibilityLabel="Points" />
+<Icon name="chevronRight" />  // decorative: hidden from screen readers
+```
+
+| Prop | Values |
+|------|--------|
+| `name` | A key of the `ICONS` registry (`packages/ui/src/icons/registry.ts`). TypeScript rejects unknown names. |
+| `size` | `sm` 16, `md` 20, `lg` 24 (default), `xl` 32, or a number of pt |
+| `color` | A semantic token (`foreground` by default). Raw colours are not accepted. |
+| `strokeWidth` | Defaults to 2 |
+| `accessibilityLabel` | Only when the icon alone carries meaning. Without it the icon is decorative: `accessibilityElementsHidden` (iOS) and `importantForAccessibility="no-hide-descendants"` (Android). |
+
+- **Registry.** 16 Lucide icons and 6 custom icons: `sisigPlate`, `riceBowl`, `pointsCoin`, `qr`, `receipt`, `deliveryBike`. The custom ones are PLACEHOLDER art until DSGN-01 (listed in `PLACEHOLDER_ICON_NAMES`). To add or replace an icon, change one line in the registry; a custom icon is a component taking `{ size, color, strokeWidth }` (`GlyphProps`) that draws only with `color`.
+- **Why Lucide is copied, not imported.** `@tamagui/lucide-icons` exports about 1,760 icons from one barrel. Metro in SDK 51 neither tree-shakes nor reads the package's per-icon `exports`, so importing it grew the Android bundle from 4.1 MB to 7.4 MB. The 16 icons the app uses are copied into `packages/ui/src/icons/lucide.tsx` instead (the bundle is 4.3 MB with THEME-05, including `react-native-svg` and `expo-image`). To add one, copy the child elements of its SVG from lucide.dev into a new function there, drop the stroke attributes (`GlyphSvg` sets them), register it and list it in [licences.md](licences.md).
+- **Tab icons.** `TabIcon` takes `name` and `focused` (React Navigation's `tabBarIcon` argument). Active: `primary` and a 2.5 stroke. Inactive: `foregroundMuted` and a 2 stroke. The tab layout sets its label tint colours from the same `TAB_ICON_COLORS`, and the stroke change means colour is not the only cue. It is always decorative because the tab button carries the label.
+
+#### AppImage
+
+```tsx
+<AppImage uri={item.imageUrl} blurhash={item.blurhash} preset="thumbnail" accessibilityLabel={item.name} />
+<AppImage uri={heroUrl} preset="card" decorative />
+```
+
+- **Accessibility.** Pass `accessibilityLabel` (announced as one image) or `decorative` (hidden). TypeScript rejects neither and both. A blank label (for example an empty menu item name) is treated as decorative rather than announced as an unnamed image.
+- **Sizing.** The preset sets the box and the request size; use `style` for margins and alignment, not to resize the box.
+- **Presets.** `thumbnail` is a fixed 72x72 pt box for list rows. `card` fills its container's width at 16:9; requests assume a 400 pt wide layout.
+- **Loading.** The container is filled with `surfaceMuted`. A `blurhash`, when given, is drawn on top until the image arrives, then expo-image crossfades in 150 ms (opacity only).
+- **Never broken.** A `null`, `undefined` or blank `uri`, or a failed load (`onError`), shows the branded fallback: the `sisigPlate` icon in `foregroundMuted`, plus "Photo coming soon" on `card`. A new `uri` clears the failure, so recycled list rows recover, and a failed image retries when the app comes back to the foreground after being in the background (for example after being offline). It does not retry while the app stays open; a missing photo (404) is retried on each return, which is cheap.
+- **Caching.** `cachePolicy="memory-disk"`, with `recyclingKey` set to the URI for list recycling.
+- **Sized requests.** `storageImageUrl` rewrites a public Supabase Storage URL (`/storage/v1/object/public/...`) to the transformation endpoint (`/storage/v1/render/image/public/...?width=&height=&quality=70&resize=`). The size is the preset in pt times the pixel ratio, capped at 3x: a thumbnail is 216x216 px. Other URIs pass through unchanged.
+
+**Transformations are off by default.** Supabase image transformations are a paid-plan feature; with them on but unavailable, every request fails and the fallback shows. So AppImage requests the original URI until the app is wrapped in `<ImageConfigProvider value={{ storageTransforms: true }}>`. The menu image buckets (DATA-11) decide this:
+
+- If the plan has transformations, turn the switch on.
+- If not, DATA-11 stores pre-sized renditions (a thumbnail of at most 216x216 px) and passes the thumbnail rendition's URI to AppImage.
+
+**Verifying the 150 KB thumbnail budget** (THEME-05 AC, deferred until DATA-11 has real images): open a menu list on a device, watch the image requests in the React Native DevTools network panel (or a proxy such as Proxyman), and check that each thumbnail response is under 150 KB.
+
+#### Empty-state illustrations
+
+`<Illustration name="emptyBag" />` with `emptyBag`, `noOrders`, `noRewards` and `noResults`. They are 160 pt by default, coloured from the theme (so they follow light and dark mode), and decorative unless given an `accessibilityLabel`. They are PLACEHOLDER art until DSGN-01. THEME-04's `EmptyState` places them; this ticket only draws them.
 
 ---
 

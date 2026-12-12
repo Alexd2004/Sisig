@@ -1,6 +1,5 @@
 import { Tabs } from 'expo-router';
-import { useAppColors } from '@sisig/ui';
-import { TabBarIcon } from '../../src/components/TabBarIcon';
+import { TAB_ICON_COLORS, TabIcon, useAppColors } from '@sisig/ui';
 import { popTabStackToRoot } from '../../src/navigation/pop-to-root';
 
 export default function TabsLayout(): JSX.Element {
@@ -11,8 +10,9 @@ export default function TabsLayout(): JSX.Element {
       screenOptions={{
         // Each tab renders its own Stack, which draws the header.
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.foregroundMuted,
+        // Same tokens as TabIcon, so tab labels and icons always match.
+        tabBarActiveTintColor: colors[TAB_ICON_COLORS.active],
+        tabBarInactiveTintColor: colors[TAB_ICON_COLORS.inactive],
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopWidth: 1,
@@ -30,7 +30,7 @@ export default function TabsLayout(): JSX.Element {
         name="home"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color }) => <TabBarIcon name="home" color={color} />,
+          tabBarIcon: ({ focused, size }) => <TabIcon name="home" focused={focused} size={size} />,
           tabBarAccessibilityLabel: 'Home tab',
         }}
       />
@@ -38,7 +38,7 @@ export default function TabsLayout(): JSX.Element {
         name="order"
         options={{
           title: 'Order',
-          tabBarIcon: ({ color }) => <TabBarIcon name="cart" color={color} />,
+          tabBarIcon: ({ focused, size }) => <TabIcon name="order" focused={focused} size={size} />,
           tabBarAccessibilityLabel: 'Order tab',
         }}
       />
@@ -46,7 +46,9 @@ export default function TabsLayout(): JSX.Element {
         name="rewards"
         options={{
           title: 'Rewards',
-          tabBarIcon: ({ color }) => <TabBarIcon name="star" color={color} />,
+          tabBarIcon: ({ focused, size }) => (
+            <TabIcon name="rewards" focused={focused} size={size} />
+          ),
           tabBarAccessibilityLabel: 'Rewards tab',
         }}
       />
@@ -54,7 +56,7 @@ export default function TabsLayout(): JSX.Element {
         name="code"
         options={{
           title: 'Code',
-          tabBarIcon: ({ color }) => <TabBarIcon name="qrcode" color={color} />,
+          tabBarIcon: ({ focused, size }) => <TabIcon name="qr" focused={focused} size={size} />,
           tabBarAccessibilityLabel: 'Code tab',
         }}
       />
@@ -62,7 +64,7 @@ export default function TabsLayout(): JSX.Element {
         name="more"
         options={{
           title: 'More',
-          tabBarIcon: ({ color }) => <TabBarIcon name="menu" color={color} />,
+          tabBarIcon: ({ focused, size }) => <TabIcon name="more" focused={focused} size={size} />,
           tabBarAccessibilityLabel: 'More tab',
         }}
       />

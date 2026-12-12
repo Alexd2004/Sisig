@@ -98,7 +98,7 @@ apps/mobile/
 │   ├── item/[id].tsx           # Modal (placeholder)
 │   └── ai-*.tsx                # ai-chat, ai-journal, ai-summarizer, ai-translator (UI only)
 ├── src/
-│   ├── components/             # AppThemeProvider, SignInRequired, PlaceholderScreen, TabBarIcon,
+│   ├── components/             # AppThemeProvider, SignInRequired, PlaceholderScreen,
 │   │                           # ForcedUpdateScreen, UpdateBanner, AnnouncementBanner, OrderingPausedCard
 │   ├── config/                 # Remote config (PLAT-06): provider, useFeature, update gate, caches, reporter
 │   ├── hooks/                  # useAI, useImageAnalysis (not used by any screen)
@@ -229,7 +229,7 @@ Use `run doctor`: plain `pnpm doctor` runs pnpm's own checker.
 | Shared code | `@sisig/ui`, `@sisig/api`, `@sisig/claude`, `@sisig/config` (dev) |
 | Session and storage | `@supabase/supabase-js` (through `@sisig/api`), `expo-secure-store`, `expo-crypto`, `@noble/ciphers`, `@react-native-async-storage/async-storage` |
 | Data | `@tanstack/react-query`, `@tanstack/react-query-persist-client`, `@tanstack/query-async-storage-persister` |
-| UI | `expo-font`, `@expo-google-fonts/inter`, `@expo/vector-icons`, `expo-splash-screen`, `expo-status-bar` |
+| UI | `expo-font`, `@expo-google-fonts/inter`, `@expo/vector-icons`, `expo-splash-screen`, `expo-status-bar`; `react-native-svg` and `expo-image` (added in THEME-05, native peers of the `@sisig/ui` icons and `AppImage`) |
 | Tests | `jest`, `jest-expo`, `@testing-library/react-native` |
 
 `@sentry/react-native`, `sentry-expo`, `lottie-react-native`, `react-native-gesture-handler` and `expo-device` are declared in `package.json` but not imported anywhere yet.
