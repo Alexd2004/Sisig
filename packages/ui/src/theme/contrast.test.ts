@@ -45,10 +45,10 @@ describe('brand semantic themes', () => {
     expect(Object.keys(theme).sort()).toEqual([...SEMANTIC_TOKENS].sort());
   });
 
-  it('contrast pairs cover every token except the decorative border', () => {
+  it('contrast pairs cover every token except the decorative border and scrim', () => {
     const covered = new Set<SemanticToken>(TEXT_PAIRS.flat());
     const uncovered = SEMANTIC_TOKENS.filter((token) => !covered.has(token));
-    expect(uncovered).toEqual(['border']);
+    expect(uncovered).toEqual(['border', 'scrim']);
   });
 });
 

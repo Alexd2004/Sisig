@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../Text';
+import { useAnnounce } from '../useAnnounce';
 
 interface FieldErrorProps {
   /** The error text; nothing is shown when empty. */
@@ -16,7 +17,7 @@ interface FieldErrorProps {
  *   exist before the error does, which is why it renders even when empty.
  * - iOS (VoiceOver): live regions are Android-only and VoiceOver does not
  *   announce newly mounted views, so the message is announced explicitly with
- *   AccessibilityInfo.announceForAccessibility. This runs on iOS only, so
+ *   AccessibilityInfo.announceForAccessibility (useAnnounce). iOS only, so
  *   TalkBack users do not hear it twice.
  *
  * The text also has the `alert` role so it is identified as an error when a
@@ -27,15 +28,8 @@ interface FieldErrorProps {
  * form-level summary announcement is a follow-up for screens that need it.
  */
 export function FieldError({ message, testID }: FieldErrorProps): JSX.Element {
-  const announced = useRef<string | undefined>(undefined);
   const hasMessage = message !== undefined && message !== '';
-
-  useEffect(() => {
-    if (hasMessage && message !== announced.current && Platform.OS === 'ios') {
-      AccessibilityInfo.announceForAccessibility(message);
-    }
-    announced.current = hasMessage ? message : undefined;
-  }, [hasMessage, message]);
+  useAnnounce(message);
 
   return (
     <View testID={testID} accessibilityLiveRegion="polite">

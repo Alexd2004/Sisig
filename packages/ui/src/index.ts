@@ -48,8 +48,34 @@ export type { SwitchProps } from './forms/Switch';
 export { Checkbox } from './forms/Checkbox';
 export type { CheckboxProps } from './forms/Checkbox';
 
+// Overlays (THEME-04)
+export { Sheet } from './overlays/Sheet';
+export type { SheetProps } from './overlays/Sheet';
+export { Dialog } from './overlays/Dialog';
+export type { DialogProps } from './overlays/Dialog';
+export { ToastProvider, useToast } from './overlays/Toast';
+export type { ToastApi, ToastOptions, ToastProviderProps, ToastVariant } from './overlays/Toast';
+
+// Feedback states (THEME-04)
+export { Skeleton, SkeletonLayout } from './feedback/Skeleton';
+export type {
+  SkeletonLayoutProps,
+  SkeletonLayoutVariant,
+  SkeletonProps,
+} from './feedback/Skeleton';
+export { Spinner } from './feedback/Spinner';
+export type { SpinnerProps } from './feedback/Spinner';
+export { EmptyState } from './feedback/EmptyState';
+export type { EmptyStateProps } from './feedback/EmptyState';
+export type { StateAction } from './feedback/StateView';
+export { ErrorState, ERROR_STATE_DEFAULTS } from './feedback/ErrorState';
+export type { ErrorStateProps } from './feedback/ErrorState';
+export { OfflineBanner, OFFLINE_MESSAGE } from './feedback/OfflineBanner';
+export type { OfflineBannerProps } from './feedback/OfflineBanner';
+
 // Accessibility and haptics
 export { hitSlopFor, MIN_TOUCH_TARGET } from './a11y';
+export { useReduceMotion } from './useReduceMotion';
 export { HapticsProvider, useHaptics } from './haptics/HapticsProvider';
 export type { Haptics } from './haptics/HapticsProvider';
 
