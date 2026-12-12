@@ -201,9 +201,8 @@ curl -H "Authorization: Bearer <access_token>" http://127.0.0.1:54321/functions/
 sets for functions. Never put the service-role key in a function that a client
 can reach, and never in the mobile or admin apps. CI's `secrets` job runs
 gitleaks over the whole repo, then greps `apps/` and `packages/` for one fixed
-string, the HS256 JWT header (the legacy key format), and for the name
-`SUPABASE_SERVICE_ROLE_KEY`. The grep has no rule for `sb_secret_` keys, so do
-not rely on it to catch one.
+string, the HS256 JWT header (the legacy key format), for `sb_secret_` keys and
+for the name `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## Troubleshooting
 
