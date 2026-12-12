@@ -77,7 +77,9 @@ export type { OfflineBannerProps } from './feedback/OfflineBanner';
 export { hitSlopFor, MIN_TOUCH_TARGET } from './a11y';
 export { useReduceMotion } from './useReduceMotion';
 export { HapticsProvider, useHaptics } from './haptics/HapticsProvider';
-export type { Haptics } from './haptics/HapticsProvider';
+export type { Haptics, HapticsApi } from './haptics/HapticsProvider';
+export { HAPTIC_EVENTS } from './haptics/hapticEvents';
+export type { HapticEvent } from './haptics/hapticEvents';
 
 // Theme
 export { useAppColors, useThemedStyles } from './theme/hooks';

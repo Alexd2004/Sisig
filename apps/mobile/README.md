@@ -63,7 +63,7 @@ pnpm -F @sisig/mobile exec expo run:ios
 
 ### When to rebuild the dev client
 
-Rebuild with `expo run:android` after you add or upgrade a package with native code, or change native config in `app.json` (plugins, icons, bundle identifiers). JavaScript and TypeScript changes only need Metro to reload.
+Rebuild with `expo run:android` after you add or upgrade a package with native code (for example `expo-haptics`, added in UXQ-08), or change native config in `app.json` (plugins, icons, bundle identifiers). JavaScript and TypeScript changes only need Metro to reload.
 
 ### Release builds
 
