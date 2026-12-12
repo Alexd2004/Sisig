@@ -48,9 +48,10 @@ Supabase is a hosted Postgres database with services around it. Sisig uses these
 | --- | --- | --- |
 | **Auth** (Supabase's auth server, at `/auth/v1`) | Accounts, sessions, and access tokens (JWTs, signed JSON tokens) that carry an `app_role` claim | The app restores the session, refreshes tokens while in the foreground and purges the device on sign-out. The sign-in and sign-up screens are placeholders (planned, AUTH-01 to AUTH-03). |
 | **Postgres** | Tables, constraints, triggers, functions and row-level security (RLS: per-row access rules enforced by the database) | 12 tables in `public`, one in `private`. Extensions `uuid-ossp`, `pg_cron`, `pgtap`, `pgcrypto` and `pg_net` are enabled. No `pg_cron` job exists yet. |
-| **PostgREST** (at `/rest/v1`) | Turns the `public` schema into a REST API. supabase-js `from('table')` and `rpc('function')` call it. | `@sisig/api` has `useMenu`, `useProduct`, `useMenuCategories` (products) and `useCreateOrder` (orders). No screen calls them yet. The app reads `app_config` on launch and foreground (PLAT-06). |
+| **PostgREST** (at `/rest/v1`) | Turns the `public` schema into a REST API. supabase-js `from('table')` and `rpc('function')` call it. | `@sisig/api` has `useMenu`, `useProduct`, `useMenuCategories` (products), `useCreateOrder` (orders) and the points summary and history queries (LOY-02). No screen calls them yet. The app reads `app_config` on launch and foreground (PLAT-06). |
 | **Edge Functions** (Deno, at `/functions/v1`) | Server-side code that needs a trusted runtime | One sample function, `whoami`. Not deployed anywhere. |
-| **Realtime, Storage, GraphQL** | Nothing yet | Enabled by `supabase/config.toml` but unused. No storage bucket exists. CI starts the stack without Realtime. |
+| **Realtime** | Live points balance (added in LOY-02) | `point_balances` is in the `supabase_realtime` publication; `subscribePointBalance` in `@sisig/api` listens to the member's own row. No screen mounts it yet (HOME-01). CI starts the stack without Realtime. |
+| **Storage, GraphQL** | Nothing yet | Enabled by `supabase/config.toml` but unused. No storage bucket exists. |
 | **Studio and the dashboard** | Browsing data and settings | Local Studio at `http://127.0.0.1:54323`; the Supabase dashboard for the hosted project. |
 
 All client access goes through `createSupabaseClient` in `packages/api/src/client.ts`. The
@@ -418,6 +419,9 @@ of once per row. The newer policies do this.
 | `public.is_staff()`, `is_admin()`, `is_owner()` | definer | any role (execute not revoked) | Read the `app_role` claim |
 | `public.set_user_role(p_user_id, p_role)` | definer | `authenticated` (not `anon`) | Change a role (rules above) |
 | `public.current_loyalty_settings(p_at)` | invoker (the caller) | `anon`, `authenticated`, `service_role` | Loyalty rules in effect at a time |
+| `public.get_my_points_summary()` | invoker | `authenticated` | The caller's balance, next reward, eligible rewards and expiring points (added in LOY-02) |
+| `public.list_my_points_history(p_cursor_created_at, p_cursor_id, p_limit)` | definer, filtered to `auth.uid()` | `authenticated` | The caller's points history, keyset-paginated (added in LOY-02) |
+| `private.post_points(...)` | definer | no API role (owner and other definer functions only) | The only write path to `points_ledger` and `point_balances` (added in LOY-01) |
 | `public.handle_new_user()`, `public.sync_profile_email()` | definer | triggers on `auth.users` | Sign-up and email sync |
 | `private.custom_access_token_hook(event)` | definer | `supabase_auth_admin` | Add `app_role` to tokens |
 | `private.enforce_points_ledger_append_only()` | invoker | trigger on `points_ledger` | Block updates and deletes |
@@ -428,7 +432,8 @@ of once per row. The newer policies do this.
 
 Every function sets `search_path = ''` and schema-qualifies what it touches. The generated
 types list the functions clients can call: the three helpers, `set_user_role`,
-`current_loyalty_settings`, and (added in DATA-10) `current_legal_document`,
+`current_loyalty_settings`, `get_my_points_summary` and `list_my_points_history` (and the
+DATA-13 sample `raise_sample_error`), and (added in DATA-10) `current_legal_document`,
 `list_users_missing_legal_acceptance` and `random_active_verse`.
 
 ## Schema reference
@@ -622,10 +627,78 @@ migrated either; roles are granted again with `set_user_role`. The old migration
 
 ## Loyalty data model
 
-DATA-04 added the loyalty tables, constraints, indexes, read policies and grants. It added
-no posting, redemption or reversal logic. That logic is planned for LOY-01, LOY-03 and
-LOY-04, as `SECURITY DEFINER` RPCs. Until then, `useRedeemPoints` in
+DATA-04 added the loyalty tables, constraints, indexes, read policies and grants. LOY-01
+added the posting engine, `private.post_points` ([below](#posting-points-private-post_points)),
+and LOY-02 the member read API ([below](#member-points-api-summary-history-and-live-updates)).
+Redemption and reversal logic is planned for LOY-03 and LOY-09, as `SECURITY DEFINER` RPCs
+that post through `post_points`. Until then, `useRedeemPoints` in
 `packages/api/src/mutations.ts` throws on purpose.
+
+### Posting points: `private.post_points`
+
+Added in LOY-01. Every earn, spend and adjustment goes through this one function. It writes
+one ledger row and updates the balance in the same transaction.
+
+```sql
+private.post_points(
+  p_user_id, p_delta, p_source_type, p_source_id, p_idempotency_key,
+  p_reason => null, p_metadata => '{}', p_actor => null, p_allow_negative => false,
+  p_location_id => null, p_reversal_of => null, p_event_at => null  -- null means now()
+) returns public.points_ledger
+```
+
+- **Who calls it.** Only other `SECURITY DEFINER` functions (LOY-03/04/07/08/09/10/12,
+  OFFR-03). `private` is not exposed through PostgREST and EXECUTE is revoked from `public`,
+  `anon`, `authenticated` and `service_role`, so a client gets PGRST202 (function not found)
+  and SQL as an API role gets 42501. An Edge Function that awards points will call a
+  purpose-specific public wrapper granted to `service_role` only, which computes the
+  points on the server. A generic wrapper would let anyone holding the service key mint
+  points. Call it with named arguments.
+- **Idempotency.** Keyed on `(source_type, idempotency_key)`. The same key with the same
+  payload (user, delta, `source_id`, `location_id`, `reversal_of`) returns the original row
+  and leaves the balance alone, so a retry after a timeout is safe. The same key with a
+  different payload raises `IDEMPOTENCY_CONFLICT` (SS009). Its context holds only
+  `source_type`, so the error never reveals another member's row. Two members racing on
+  one key get one success and one `IDEMPOTENCY_CONFLICT`, never a raw `23505`. Do not use
+  the error code to detect a reused key, though: while another member's posting with the
+  key is still in flight, a spend that would overdraw raises `INSUFFICIENT_POINTS` first.
+- **Signs.** Earn types (`pos_purchase`, `qr_counter`, `receipt`, `offer_bonus`,
+  `signup_bonus`) and `redemption_refund` must be positive; `reward_redeem` and `expiry`
+  negative; `admin_adjust` and `reversal` either. Mismatches, a zero or out-of-range delta
+  (beyond ±1,000,000), a blank key, a key, `source_id`, `reason` or `metadata` that
+  contains the user id, an
+  in-store source without a location, or `reversal_of` on the wrong source raise `22023`.
+  An unknown member, or reversing an entry that is not the member's, raises `P0002`.
+- **Retries after a change.** Validation runs before the replay lookup, so a retry after
+  the actor lost their role or the member was deleted fails (42501 or P0002) even though
+  the original posting stands.
+- **Actors.** `p_actor` is stored in `created_by` and must hold `staff`, `admin` or `owner`
+  in `user_roles` (re-checked in SQL, `42501` otherwise). `admin_adjust` requires it. That
+  is the only role check: the calling RPC decides which roles may run which action (for
+  example whether staff may adjust their own balance).
+- **Negative balances.** A posting that would take the balance below 0 raises
+  `INSUFFICIENT_POINTS` (SS001) and writes nothing. With `p_allow_negative` it raises
+  `NEGATIVE_BALANCE` (SS013) instead. Whether reversals may push a balance below zero is an
+  open owner decision (Q-A2-04), so the `balance >= 0` check from DATA-04 stays. When it is
+  decided, one migration relaxes the check and changes that branch.
+- **Settings.** Earn rows store the `loyalty_settings` version in effect at `p_event_at`
+  (default now) in `settings_version_id`; other rows store NULL. `post_points` does not
+  compute points from the settings. Callers do (LOY-04/06), from server-side data only.
+- **Counters.** Earn types add to `lifetime_earned`. `reward_redeem` adds to
+  `lifetime_redeemed` and `redemption_refund` takes it back, not below 0. `admin_adjust`,
+  `reversal` and `expiry` change only the balance. `last_activity_at` moves on every
+  posting except `expiry`, so an expiry does not restart an inactivity clock.
+- **Lock ordering.** `post_points` locks the member's `point_balances` row first
+  (`SELECT ... FOR UPDATE`, creating the row on first use). Concurrent postings for one
+  member queue there, so the balance always equals the sum of the ledger deltas.
+  `created_at` is `clock_timestamp()` taken after the lock, so a member's entries are
+  stamped in commit order (which keeps history pagination stable). A
+  function that also locks redemption or claim rows takes the balance lock first (by
+  calling `post_points` first, or by locking the balance row itself), then those rows.
+  The opposite order can deadlock.
+- **Reversals.** A reversal must point at one of the same member's entries, and an entry
+  can be reversed once (`23505` on `points_ledger_reversal_of_key`). Size and sign rules
+  for reversals belong to LOY-09.
 
 ### `points_ledger`: append-only
 
@@ -716,9 +789,55 @@ Anonymisation clears only `user_id`. Any member identifier stored elsewhere in t
 ### `point_balances`
 
 One row per member, chain-wide: points earned at one store can be spent at another.
-`balance`, `lifetime_earned` and `lifetime_redeemed` are all `>= 0`. The LOY RPCs will
-maintain the row from the ledger; no trigger does. No row is created at sign-up, so a member
-has no balance row until an RPC writes one.
+`balance`, `lifetime_earned` and `lifetime_redeemed` are all `>= 0`. `post_points` (LOY-01)
+maintains the row from the ledger; no trigger does. No row is created at sign-up: the first
+posting creates it. `get_my_points_summary` reports zeros for a member with no row.
+
+### Member points API: summary, history and live updates
+
+Added in LOY-02.
+
+- **`public.get_my_points_summary()`** returns one row for the caller: `balance`,
+  `lifetime_earned`, `lifetime_redeemed`, `last_activity_at`, the next reward
+  (`next_reward_id`, `next_reward_name`, `next_reward_point_cost`, `points_to_next_reward`),
+  `eligible_rewards_count`, and `points_expiring` / `points_expiring_at`.
+  - The next reward is the cheapest live reward that costs more than the balance (ties by
+    `sort_order`, then id). It is NULL when the balance covers every live reward.
+  - A live reward is active, not archived, inside its window and not out of stock
+    (`stock` NULL or above 0). Staff get the same answer as members.
+  - Points show as expiring only when the settings in effect use the `inactivity` policy
+    with `inactivity_months`: the whole balance, at `last_activity_at` plus those months.
+    Nothing is hard-coded; the values come from `loyalty_settings` (LOY-06). The date can
+    be in the past until an expiry job posts the expiry (LOY-10/12); HOME-01 should handle
+    that.
+  - Security invoker: it reads the caller's own balance through RLS.
+- **`public.list_my_points_history(p_cursor_created_at, p_cursor_id, p_limit)`** returns the
+  caller's entries newest first, ordered by `(created_at desc, id desc)`.
+  - First page: both cursor arguments NULL. Next page: the last row's `created_at` (the exact
+    string received) and `id`. A row that arrives between fetches sorts before the cursor,
+    so pages never repeat or skip earlier rows: `post_points` stamps `created_at` in commit
+    order for each member.
+  - `p_limit` is 1 to 50 (default 20). A limit outside that range or a half-set cursor
+    raises `22023`.
+  - Each row has `label_key` (`points.history.<source_type>`), `location_name`, the reward
+    and redemption for `reward_redeem` rows, `reversal_of` and `reversed_by`. It never
+    returns `source_id`, `reason`, `metadata` or `created_by`. Offer, order and receipt
+    summaries come with their tables (OFFR, DATA-06, DATA-07), which replace the function.
+  - Security definer so archived reward names still show; the filter on `auth.uid()` is the
+    access check. `idx_reward_redemptions_ledger_entry_id` serves the reward join.
+- **Grants.** Both functions are executable by `authenticated` only (revoked from `public`,
+  `anon` and `service_role`); `anon` gets 42501.
+- **Live updates.** `point_balances` is in the `supabase_realtime` publication. Realtime
+  checks RLS for INSERT and UPDATE events, so a member receives only their own row (staff
+  may receive every row, as they may read every row). DELETE events are neither
+  RLS-checked nor filterable and carry the primary key, `user_id`; a balance row is deleted
+  only with its member, so a subscriber asking for DELETE events could learn a deleted
+  account's id. The app asks for INSERT and UPDATE only. Moving to a private broadcast
+  channel is a follow-up for AUTH-05 (see [Known issues](#known-issues)). In `@sisig/api`,
+  `subscribePointBalance(client, userId, onChange)` listens to that row and
+  `invalidatePoints(queryClient)` marks the summary and history stale. In the app,
+  `usePointBalanceLiveUpdates` (`apps/mobile/src/hooks/`) combines them and also refetches
+  when the app returns to the foreground. HOME-01 mounts it.
 
 ### `rewards`
 
@@ -975,10 +1094,11 @@ adjustments), DATA-06 (orders) and any other work that writes loyalty data.
    `points_earned` the client sends; only the non-negative checks apply. LOY-01 and DATA-06
    must never compute points from, or award points because of, client-written
    `orders.status`, `orders.total_amount` or `orders.points_earned`.
-5. **Skip zero-point postings.** `delta <> 0` rejects them. An earn that rounds to 0 points
-   must not insert a row.
-6. **Write the ledger row and the balance in one function call**, so they commit together.
-   The `balance >= 0` check rejects a spend that would make the balance negative.
+5. **Skip zero-point postings.** `post_points` rejects them (22023). An earn that rounds to
+   0 points must not call it.
+6. **Post only through `private.post_points`** (LOY-01), which writes the ledger row and the
+   balance together and takes the balance lock first. Lock any redemption or claim row
+   after it.
 7. **Use the settings in effect at the time of the event.** Call
    `current_loyalty_settings(<event time>)` rather than relying on `now()`, and store the
    version's id in `settings_version_id`. The baseline is a placeholder until LOY-06.
@@ -1292,6 +1412,8 @@ and run in file-name order.
 | `10_points_ledger_integrity.sql` | History index; idempotency per source type; one reversal per entry; `reversal_of` rule; location rule for in-store sources; chain-level sources; `delta` non-zero and bounded; member and staff reads |
 | `11_balances_and_redemptions.sql` | Privileges on balances, redemptions and rewards; RLS on; code index; chain-wide balance; policy sets; member and staff reads; the public catalogue window; code unique among issued and reusable after; what a member deletion does to balances, orders and redemptions |
 | `12_app_config.sql` | Columns, key check, RLS and policy set, grants; the ten fail-open baseline rows; `anon` and members read; `anon` writes refused by grants; member and staff writes refused or filtered by RLS; admin and owner insert, update and delete |
+| `13_post_points.sql` | LOY-01: `post_points` is definer with an empty `search_path`, and no API role can run it; idempotent replay (earn and spend) and `IDEMPOTENCY_CONFLICT`; `INSUFFICIENT_POINTS` and `NEGATIVE_BALANCE` write nothing; settings version on earn rows, including `p_event_at`; every sign rule; input validation; actor re-check; counters; expiry keeps `last_activity_at`; reversals; balance equals the sum of deltas |
+| `14_points_summary_history.sql` | LOY-02: grants (`anon` refused); summary for zero, mid, exact-cost and above-every-reward members, hidden rewards, inactivity expiry; staff get their own; history pages of 20 in stable order with no duplicates when a row arrives between fetches; limit and cursor validation; members and staff see only their own rows; labels, store, archived reward names, reversal links; `point_balances` published to Realtime |
 | `16_cms_content.sql` | DATA-10: the PLACEHOLDER seed; columns, enum, RLS, policy sets and grants of the six CMS tables; Markdown-only, locale, slug, window and deep-link checks; `anon`, member and admin visibility of drafts, scheduled and expired rows; admin-only writes; published legal documents immutable for admins and `postgres`; publishing refuses a past `effective_at` and re-checks `user_roles`; `javascript:` Markdown links rejected; `current_legal_document` switching at `effective_at`; own-row acceptances, server `accepted_at`, the missing-acceptance list (locale fallback, role re-check); acceptances deleted with the member; weighted `random_active_verse` |
 
 How the tests work:
@@ -1310,6 +1432,21 @@ the same command after `supabase start`, which applies every migration and then 
 (`07_locations.sql` reads the seeded store). Docker is not available on the team's main
 Mac, so these tests have been verified in CI, not locally.
 
+### Concurrency test
+
+Added in LOY-01. pgTAP runs in one transaction, so it cannot run postings in parallel.
+`supabase/tests/concurrency/post_points_concurrency.sh` (`pnpm db:test:concurrency`) uses
+`psql` against the local stack (`SISIG_LOCAL_DB_URL`, default port 54322; it refuses any
+host but `127.0.0.1` or `localhost`). It creates two throwaway members and runs, 50 at a
+time: 50 earns for a member with no balance row (45 keys, 5 of them sent twice side by
+side), 20 spends, 30 spends that overdraw (exactly 25 succeed, 5 raise
+`INSUFFICIENT_POINTS`), and 10 keys posted by both members at once (one winner and one
+`IDEMPOTENCY_CONFLICT` per key). After each phase it checks that the balance equals the sum
+of the ledger deltas. It deletes the members at the end; their ledger rows stay,
+anonymised, because the ledger is append-only. CI runs it in the
+`database` job after the pgTAP tests. The Deno version of this test, against PostgREST,
+belongs to the DATA-08 harness.
+
 `pnpm db:lint` runs `supabase db lint` on `public` and `private` and fails on errors. CI runs
 it in the `database` job.
 
@@ -1327,7 +1464,9 @@ Local-stack problems (Docker, `db:reset`, stale types, function 500s) are in
 | An UPDATE or DELETE returns no error but changes nothing | No policy for that command, so RLS hides every row | Expected; use the RPC for that change |
 | `infinite recursion detected in policy for relation ...` | A policy reads its own table | Use a helper function ([CONVENTIONS.md](../supabase/CONVENTIONS.md)) |
 | `points_ledger is append-only: UPDATE is not allowed` (23001) | Any update or delete on the ledger | Add a correcting or `reversal` row |
-| `duplicate key value violates unique constraint "points_ledger_source_type_idempotency_key_key"` | The same event was posted twice | The first posting stands; treat the retry as done |
+| `duplicate key value violates unique constraint "points_ledger_source_type_idempotency_key_key"` | A direct insert posted the same event twice | Post through `post_points`, which returns the first row on a replay |
+| `IDEMPOTENCY_CONFLICT` (SS009) from a points RPC | The same idempotency key was reused with a different payload | Use a new key for a new intent (added in LOY-01) |
+| `NEGATIVE_BALANCE` (SS013) from `post_points` | A posting with `p_allow_negative` would take the balance below 0, which Q-A2-04 has not allowed yet | Expected until the owner decides Q-A2-04 (LOY-01) |
 | `Invalid Date` from `loyalty_settings.effective_from` | The baseline is `"-infinity"` | Handle the value explicitly |
 | A change to `seed.sql` never reaches hosted dev | The CLI records seed files by hash | Insert the rows with `db query --linked` |
 | `db push` lists migrations you did not expect, or refuses one | Your `main` is behind, or a timestamp sorts before the last applied migration | Update `main`; rename a clashing migration ([README](../supabase/README.md#timestamp-clashes)) |
@@ -1350,26 +1489,30 @@ Local-stack problems (Docker, `db:reset`, stale types, function 500s) are in
    must handle it.
 6. **Sign-up needs an email.** `profiles.email` is NOT NULL, so a sign-up without an email
    fails. Sign-up metadata is not copied into `profiles`.
-7. **An admin can demote another admin, or an owner who is not the last.**
+7. **Realtime DELETE events on `point_balances` expose deleted members' ids** (LOY-02).
+   Realtime does not apply RLS to DELETE events, and the event carries `user_id`. Rows are
+   deleted only when a member is deleted (AUTH-05). The app does not subscribe to DELETE;
+   AUTH-05 should move live balance updates to a private broadcast channel.
+8. **An admin can demote another admin, or an owner who is not the last.**
    `set_user_role` only stops admins from granting `admin` or `owner`. No test covers these
    cases.
-8. **Money and points checks are `NOT VALID`.** Old rows are not checked until a validating
+9. **Money and points checks are `NOT VALID`.** Old rows are not checked until a validating
    migration runs.
-9. **`updated_at` is not maintained.** No table has an `updated_at` trigger.
-10. **Error mapping is out of date.** `normalizeError` still maps the old `PERM` and
+10. **`updated_at` is not maintained.** No table has an `updated_at` trigger.
+11. **Error mapping is out of date.** `normalizeError` still maps the old `PERM` and
     `NTFND` codes, which the database no longer raises, and does not map `P0002`.
-11. **Postgres versions differ.** The local stack and CI run Postgres 15; hosted dev runs
+12. **Postgres versions differ.** The local stack and CI run Postgres 15; hosted dev runs
     Postgres 17.
-12. **Some `config.toml` keys are not CLI settings.** `[project]`, `[db] seed_file_path`,
+13. **Some `config.toml` keys are not CLI settings.** `[project]`, `[db] seed_file_path`,
     `[auth] email_autoconfirm` and `[auth] other_providers` do not appear in the template
     that `supabase init` writes for CLI 2.122.0. The seed still runs, from the CLI's default
     path. GitHub and Google sign-in are not configured (that needs `[auth.external.*]`
     blocks), and auth redirect URLs are not set (planned, AUTH-01).
-13. **Redemption codes do not expire on their own.** No job moves `issued` rows to
+14. **Redemption codes do not expire on their own.** No job moves `issued` rows to
     `expired`.
-14. **Edge Functions are not deployed**, and their CORS setting allows any origin.
-15. **The table owner can still truncate `points_ledger`**, which skips the append-only
+15. **Edge Functions are not deployed**, and their CORS setting allows any origin.
+16. **The table owner can still truncate `points_ledger`**, which skips the append-only
     trigger. Only the API roles lost TRUNCATE.
-16. **`pnpm db:reset` does not start the stack.** Run `pnpm db:start` first.
-17. **`db:reset` timing is not measured.** The 3-minute target in
+17. **`pnpm db:reset` does not start the stack.** Run `pnpm db:start` first.
+18. **`db:reset` timing is not measured.** The 3-minute target in
     [supabase/README.md](../supabase/README.md) has not been checked.

@@ -518,6 +518,11 @@ isOneToOne: true
         isOneToOne: true
         isSetofReturn: false
       } },
+"get_my_points_summary":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "balance": number,"eligible_rewards_count": number,"last_activity_at": string,"lifetime_earned": number,"lifetime_redeemed": number,"next_reward_id": string,"next_reward_name": string,"next_reward_point_cost": number,"points_expiring": number,"points_expiring_at": string,"points_to_next_reward": number
+            }[]
+                           },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -526,6 +531,11 @@ isOneToOne: true
                            },
 "is_staff":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"list_my_points_history":
+{ Args: { "p_cursor_created_at"?: string,"p_cursor_id"?: string,"p_limit"?: number }; Returns: {
+              "created_at": string,"delta": number,"id": string,"label_key": string,"location_id": string,"location_name": string,"redemption_id": string,"reversal_of": string,"reversed_by": string,"reward_id": string,"reward_name": string,"source_type": Database["public"]['Enums']["points_source_type"]
+            }[]
                            },
 "list_users_missing_legal_acceptance":
 { Args: { "p_at"?: string,"p_doc_type"?: Database["public"]['Enums']["legal_document_type"] }; Returns: {
