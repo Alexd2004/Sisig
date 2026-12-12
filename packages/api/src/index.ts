@@ -57,3 +57,32 @@ export type {
 export { useCreateOrder, useRedeemPoints, optimisticUpdate } from './mutations';
 export type { OptimisticUpdateConfig } from './mutations';
 export type { Database } from './database.types';
+export {
+  ALLOWED_IMAGE_MIME_TYPES,
+  IMAGE_BUCKETS,
+  IMAGE_CACHE_CONTROL,
+  MAX_IMAGE_BYTES,
+  MAX_IMAGE_DIMENSION,
+  THUMBNAIL_DIMENSION,
+  buildImagePath,
+  imageUrls,
+  thumbnailPathFor,
+} from './images/image-paths';
+export type {
+  ImageBucket,
+  ImageFolder,
+  ImageLocation,
+  ImageMimeType,
+  ImageTarget,
+  ImageUrls,
+} from './images/image-paths';
+export type {
+  EncodeOptions,
+  EncodedImage,
+  HashBytes,
+  ImageProcessor,
+} from './images/image-processor';
+export { createCanvasImageProcessor } from './images/canvas-image-processor';
+export type { BlobLike, CanvasGlobals } from './images/canvas-image-processor';
+export { normalizeStorageError, uploadImage } from './images/upload-image';
+export type { UploadImageOptions, UploadedImage } from './images/upload-image';
