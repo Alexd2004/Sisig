@@ -1,0 +1,98 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Added in DEVOPS-08. Policy and reasoning: docs/DEPENDENCY-UPDATES.md. Later packageRules override earlier ones, so the Expo SDK rule must stay last (apps/mobile/src/renovate-expo-rule.test.ts checks this).",
+  "extends": ["config:recommended"],
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 6,
+  "prHourlyLimit": 0,
+  "semanticCommits": "enabled",
+  "labels": ["dependencies"],
+  "minimumReleaseAge": "3 days",
+  "platformAutomerge": false,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "vulnerabilityAlerts": {
+    "labels": ["dependencies", "security"],
+    "automerge": false
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Supabase CLI version pinned in workflow run steps (npm install -g supabase@x.y.z)",
+      "managerFilePatterns": ["/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["npm install -g supabase@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "supabase",
+      "datasourceTemplate": "npm"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Minor and patch updates: one weekly grouped PR, merged by a person",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "non-major dependencies"
+    },
+    {
+      "description": "Patch-level dev dependencies: own weekly group, automerged by Renovate only when every CI check is green",
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "dev dependencies patch",
+      "automerge": true
+    },
+    {
+      "description": "Major updates: listed on the Dependency Dashboard; a PR opens only when someone ticks the box there",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "GitHub Actions (uses: lines only): one weekly group. Actions are pinned to major tags, so every update is a major; no dashboard approval needed",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["action"],
+      "groupName": "GitHub Actions",
+      "dependencyDashboardApproval": false
+    },
+    {
+      "description": "Supabase CLI: the root devDependency and the CI pin move together; never automerged (the types-drift job depends on the CLI version)",
+      "matchPackageNames": ["supabase"],
+      "groupName": "Supabase CLI",
+      "automerge": false
+    },
+    {
+      "description": "Tamagui packages are pinned to one exact version and must move together",
+      "matchPackageNames": ["@tamagui/**"],
+      "groupName": "Tamagui"
+    },
+    {
+      "description": "TypeScript in the mobile app is pinned by the Expo SDK (expo install --check expects SDK 51's ~5.3.3). Other workspaces still get TypeScript updates. Changes only with an SDK upgrade.",
+      "groupName": "Expo SDK (mobile TypeScript)",
+      "matchFileNames": ["apps/mobile/package.json"],
+      "matchPackageNames": ["typescript"],
+      "enabled": false
+    },
+    {
+      "description": "Expo SDK set. MUST stay the last rule. These versions are set by the installed Expo SDK and only change through `expo install --fix` in an SDK-upgrade ticket, never one package at a time. groupName is a label only: the rule is disabled.",
+      "groupName": "Expo SDK",
+      "matchPackageNames": [
+        "expo",
+        "expo-*",
+        "@expo/*",
+        "react",
+        "react-dom",
+        "react-native",
+        "react-native-*",
+        "@react-native/*",
+        "@react-native-async-storage/*",
+        "@react-native-community/*",
+        "@sentry/react-native",
+        "sentry-expo",
+        "lottie-react-native",
+        "babel-preset-expo",
+        "jest-expo",
+        "eslint-config-expo",
+        "@types/react",
+        "@types/react-native",
+        "react-test-renderer"
+      ],
+      "enabled": false
+    }
+  ]
+}

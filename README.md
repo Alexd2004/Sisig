@@ -183,6 +183,7 @@ Checked on 2026-11-06:
 - **iOS is not verified.** The Android dev client was built and run on an emulator on 2026-11-06. `expo run:ios` has not been run, because the team's Mac has no full Xcode.
 - **Root scripts use the deprecated `--parallel` flag.** `dev`, `lint`, `typecheck`, `test` and the format scripts in the root `package.json` pass it to Turborepo. Turborepo 2.11.10 still ran the `^build` dependencies first in a no-cache timing check, but its docs do not guarantee that, so build the packages before starting Metro.
 - **Branch protection is not configured** on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md#branch-protection)).
+- **Expo SDK 51 cannot ship to either store** (checked 2026-12-12, added in DEVOPS-08). Google Play has required API 36 for new apps and updates since 2026-08-31, and Apple has required Xcode 26 / iOS 26 SDK builds since 2026-04-28; SDK 51 targets API 34 and builds with Xcode 15. An SDK upgrade is needed before the first submission. See [docs/DEPENDENCY-UPDATES.md](docs/DEPENDENCY-UPDATES.md).
 
 ## Troubleshooting
 
