@@ -63,7 +63,7 @@ pnpm -F @sisig/mobile exec expo run:ios
 
 ### When to rebuild the dev client
 
-Rebuild with `expo run:android` after you add or upgrade a package with native code (for example `expo-haptics`, added in UXQ-08), or change native config in `app.json` (plugins, icons, bundle identifiers). JavaScript and TypeScript changes only need Metro to reload.
+Rebuild with `expo run:android` after you add or upgrade a package with native code (for example `expo-haptics`, added in UXQ-08, or `expo-localization`, added in PLAT-09), or change native config in `app.json` (plugins, icons, bundle identifiers). JavaScript and TypeScript changes only need Metro to reload.
 
 ### Release builds
 
@@ -81,7 +81,8 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=<publishable anon key>
 - Expo reads the file when Metro starts and inlines every `EXPO_PUBLIC_*` value into the JavaScript bundle. Anyone with the app can read these values, so only public values may use the prefix. The anon key is Supabase's publishable key. Never put a service-role key or any other secret here; CI scans client code for them.
 - `src/lib/supabase.ts` throws at launch if either variable is missing: `EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY must be set.`
 - After you change the file, restart Metro. Add `--clear` if the old value still shows.
-- `src/types/process-env.d.ts` declares the only two variables app code may read. A new variable must be added there too.
+- Optional, dev builds only: `EXPO_PUBLIC_LOCALE=en-XA` (pseudo-locale) or another shipped locale forces the app language (added in PLAT-09). Release builds ignore it.
+- `src/types/process-env.d.ts` declares the variables app code may read. A new variable must be added there too.
 
 ## Project Structure
 
@@ -102,6 +103,7 @@ apps/mobile/
 │   │                           # ForcedUpdateScreen, UpdateBanner, AnnouncementBanner, OrderingPausedCard
 │   ├── config/                 # Remote config (PLAT-06): provider, useFeature, update gate, caches, reporter
 │   ├── hooks/                  # useAI, useImageAnalysis (not used by any screen)
+│   ├── i18n/                   # App locale selection (PLAT-09); raw-JSX-string lint test
 │   ├── lib/                    # supabase, session-storage, session-lifecycle, logout, query-persistence
 │   ├── navigation/             # auth-gate, pop-to-root, stack-options
 │   ├── session/                # SessionProvider, useSession, Supabase session source
@@ -161,6 +163,15 @@ Details and a diagram are in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#p
 - Build styles from semantic colours: `const createStyles = (c: AppColors) => StyleSheet.create({ ... })`, then `useThemedStyles(createStyles)` in the component. Use `useAppColors()` when you need a single colour.
 - Never write hex colours in `app/` or `src/`. `src/no-raw-colors.test.ts` fails if you do. Brand values live in `packages/ui/src/theme/brand.ts`.
 - `AppThemeProvider` follows the OS light or dark setting. There is no in-app override.
+
+## Text and Formatting (i18n)
+
+Added in PLAT-09. Details: [packages/i18n/README.md](../../packages/i18n/README.md).
+
+- Never write user-facing text in JSX. Add it to `packages/i18n/src/locales/en-CA/shell.json` and render `t('key')` from `useTranslation()` (`@sisig/i18n`). `pnpm -F @sisig/mobile lint` fails on raw strings in JSX children and in text props (`title`, `label`, `accessibilityLabel`, ...). Test files are exempt.
+- Format prices, points, dates and pickup times with `useFormat()` from `@sisig/i18n`, never by hand.
+- The language is picked once at startup in `src/i18n/app-locale.ts` from the device settings (expo-localization); devices without a shipped language get en-CA.
+- To check truncation, run a dev build with `EXPO_PUBLIC_LOCALE=en-XA` (pseudo-locale). Release builds ignore the variable.
 
 ## Claude AI Screens
 
@@ -226,9 +237,10 @@ Use `run doctor`: plain `pnpm doctor` runs pnpm's own checker.
 | Area | Packages |
 |------|----------|
 | App framework | `expo` 51, `expo-router` 3, `react-native` 0.74, `react` 18.2, `expo-dev-client` (dev) |
-| Shared code | `@sisig/ui`, `@sisig/api`, `@sisig/claude`, `@sisig/config` (dev) |
+| Shared code | `@sisig/ui`, `@sisig/i18n`, `@sisig/api`, `@sisig/claude`, `@sisig/config` (dev) |
 | Session and storage | `@supabase/supabase-js` (through `@sisig/api`), `expo-secure-store`, `expo-crypto`, `@noble/ciphers`, `@react-native-async-storage/async-storage` |
 | Data | `@tanstack/react-query`, `@tanstack/react-query-persist-client`, `@tanstack/query-async-storage-persister` |
+| Localisation | `expo-localization` (device language, PLAT-09); i18next comes through `@sisig/i18n` |
 | UI | `expo-font`, `@expo-google-fonts/inter`, `@expo/vector-icons`, `expo-splash-screen`, `expo-status-bar`; `react-native-svg` and `expo-image` (added in THEME-05, native peers of the `@sisig/ui` icons and `AppImage`) |
 | Tests | `jest`, `jest-expo`, `@testing-library/react-native` |
 

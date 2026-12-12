@@ -23,6 +23,7 @@ This is the index of the developer docs for the Sisig Eh! rewards app monorepo. 
 | [supabase/README.md](../supabase/README.md) | The local Supabase stack: `db:*` commands, folder layout, schema, migrations, generated types, tests, Edge Functions | Developers working on the database |
 | [supabase/CONVENTIONS.md](../supabase/CONVENTIONS.md) | Rules for migrations, naming, schemas, policies, `SECURITY DEFINER` functions, Edge Functions and database tests | Database authors and reviewers |
 | [apps/mobile/README.md](../apps/mobile/README.md) | The Expo mobile app: folder structure, routing, scripts, tests | Mobile developers |
+| [packages/i18n/README.md](../packages/i18n/README.md) | The `@sisig/i18n` package (added in PLAT-09): translations, formatters, pseudo-locale, Hermes Intl caveats, how to add a language | Everyone writing user-facing text |
 | [packages/claude/README.md](../packages/claude/README.md) | The `@sisig/claude` package: setup, API reference, usage | Developers using the Claude integration |
 | [CLAUDE_SKILLS.md](../CLAUDE_SKILLS.md) | The Claude-powered features in the app and packages | Developers working on AI features |
 

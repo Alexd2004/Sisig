@@ -20,6 +20,7 @@
     "test": "jest"
   },
   "dependencies": {
+    "@sisig/i18n": "workspace:*",
     "@tamagui/core": "1.144.4",
     "@tamagui/font-inter": "1.144.4",
     "@tamagui/shorthands": "1.144.4",

@@ -1,7 +1,7 @@
 import React from 'react';
+import { useFormat, useTranslation } from '@sisig/i18n';
 import { StyleProp, StyleSheet, TextStyle } from 'react-native';
 import { Text } from '../Text';
-import { formatPrice } from '../format/format';
 import { brandFonts } from '../theme/brand';
 import { AmountSize, amountStyles } from './amount';
 
@@ -24,12 +24,14 @@ export function Price({
   style,
   testID,
 }: PriceProps): JSX.Element {
+  const { t } = useTranslation('ui');
+  const { formatPrice } = useFormat();
   const text = formatPrice(cents);
   return (
     <Text
       testID={testID}
       tone={strikethrough ? 'muted' : 'default'}
-      accessibilityLabel={strikethrough ? `Was ${text}` : text}
+      accessibilityLabel={strikethrough ? t('price.was', { price: text }) : text}
       style={[amountStyles.base, amountStyles[size], strikethrough && styles.struck, style]}
     >
       {text}

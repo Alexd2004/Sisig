@@ -1,6 +1,14 @@
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
+import { useFormat, useTranslation } from '@sisig/i18n';
 import { Button, Text, useThemedStyles, type AppColors } from '@sisig/ui';
+
+// Sample rewards until RWD-01. Names are translation keys; costs are integer points.
+const SAMPLE_REWARDS = [
+  { id: 'drink', nameKey: 'rewards.samples.drink', points: 500 },
+  { id: 'combo', nameKey: 'rewards.samples.combo', points: 750 },
+  { id: 'discount', nameKey: 'rewards.samples.discount', points: 1000 },
+] as const;
 
 const createStyles = (c: AppColors) =>
   StyleSheet.create({
@@ -83,50 +91,35 @@ const createStyles = (c: AppColors) =>
   });
 
 export default function RewardsScreen(): JSX.Element {
+  const { t } = useTranslation();
+  const { formatPointsSpoken, formatPointsValue } = useFormat();
   const styles = useThemedStyles(createStyles);
 
   return (
     <ScrollView style={styles.container}>
       <View style={styles.pointsCard}>
-        <Text style={styles.pointsLabel}>Your Points</Text>
-        <Text style={styles.pointsAmount}>0</Text>
-        <Text style={styles.pointsSubtext}>Earn points on every order</Text>
+        <Text style={styles.pointsLabel}>{t('rewards.pointsLabel')}</Text>
+        <Text style={styles.pointsAmount}>{formatPointsValue(0)}</Text>
+        <Text style={styles.pointsSubtext}>{t('rewards.pointsSubtext')}</Text>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Available Rewards</Text>
+        <Text style={styles.sectionTitle}>{t('rewards.available')}</Text>
 
-        <View style={styles.rewardCard}>
-          <View style={styles.rewardInfo}>
-            <Text style={styles.rewardName}>Free Drink</Text>
-            <Text style={styles.rewardCost}>500 points</Text>
+        {SAMPLE_REWARDS.map((reward) => (
+          <View key={reward.id} style={styles.rewardCard}>
+            <View style={styles.rewardInfo}>
+              <Text style={styles.rewardName}>{t(reward.nameKey)}</Text>
+              <Text style={styles.rewardCost}>{formatPointsSpoken(reward.points)}</Text>
+            </View>
+            <Button title={t('rewards.redeem')} onPress={() => router.push('/redeem-confirm')} />
           </View>
-          <Button title="Redeem" onPress={() => router.push('/redeem-confirm')} />
-        </View>
-
-        <View style={styles.rewardCard}>
-          <View style={styles.rewardInfo}>
-            <Text style={styles.rewardName}>Burger Combo</Text>
-            <Text style={styles.rewardCost}>750 points</Text>
-          </View>
-          <Button title="Redeem" onPress={() => router.push('/redeem-confirm')} />
-        </View>
-
-        <View style={styles.rewardCard}>
-          <View style={styles.rewardInfo}>
-            <Text style={styles.rewardName}>$10 Discount</Text>
-            <Text style={styles.rewardCost}>1000 points</Text>
-          </View>
-          <Button title="Redeem" onPress={() => router.push('/redeem-confirm')} />
-        </View>
+        ))}
       </View>
 
       <View style={styles.infoCard}>
-        <Text style={styles.infoTitle}>How It Works</Text>
-        <Text style={styles.infoText}>
-          • Earn 1 point per $1 spent{'\n'}• Redeem for free items and discounts{'\n'}• Points never
-          expire
-        </Text>
+        <Text style={styles.infoTitle}>{t('rewards.howTitle')}</Text>
+        <Text style={styles.infoText}>{t('rewards.howBody')}</Text>
       </View>
     </ScrollView>
   );

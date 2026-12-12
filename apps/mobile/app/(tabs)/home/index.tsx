@@ -1,4 +1,5 @@
 import { View, ScrollView, StyleSheet } from 'react-native';
+import { useFormat, useTranslation } from '@sisig/i18n';
 import { Text, useThemedStyles, type AppColors } from '@sisig/ui';
 import { AnnouncementBanner } from '../../../src/components/AnnouncementBanner';
 import { UpdateBanner } from '../../../src/components/UpdateBanner';
@@ -47,6 +48,8 @@ const createStyles = (c: AppColors) =>
   });
 
 export default function HomeScreen(): JSX.Element {
+  const { t } = useTranslation();
+  const { formatPointsSpoken } = useFormat();
   const styles = useThemedStyles(createStyles);
 
   return (
@@ -54,26 +57,28 @@ export default function HomeScreen(): JSX.Element {
       <UpdateBanner />
       <AnnouncementBanner />
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Welcome to Sisig Eh!</Text>
-        <Text style={styles.description}>Browse our menu, order food, and earn loyalty points</Text>
+        <Text style={styles.sectionTitle}>{t('home.title')}</Text>
+        <Text style={styles.description}>{t('home.description')}</Text>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Today's Specials</Text>
-        <Text style={styles.cardText}>Spicy Sisig Bowl - 20% off</Text>
+        <Text style={styles.cardTitle}>{t('home.specialsTitle')}</Text>
+        <Text style={styles.cardText}>{t('home.specialsSample')}</Text>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Your Points</Text>
-        <Text style={styles.cardText}>You have 0 points</Text>
-        <Text style={styles.cardSubtext}>Tap Rewards to see details</Text>
+        <Text style={styles.cardTitle}>{t('home.pointsTitle')}</Text>
+        <Text style={styles.cardText}>
+          {t('home.pointsBalance', { points: formatPointsSpoken(0) })}
+        </Text>
+        <Text style={styles.cardSubtext}>{t('home.pointsHint')}</Text>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Quick Links</Text>
-        <Text style={styles.cardText}>• Browse Menu</Text>
-        <Text style={styles.cardText}>• Track Your Order</Text>
-        <Text style={styles.cardText}>• Redeem Points</Text>
+        <Text style={styles.cardTitle}>{t('home.quickLinksTitle')}</Text>
+        <Text style={styles.cardText}>{t('home.quickLinks.menu')}</Text>
+        <Text style={styles.cardText}>{t('home.quickLinks.track')}</Text>
+        <Text style={styles.cardText}>{t('home.quickLinks.redeem')}</Text>
       </View>
     </ScrollView>
   );

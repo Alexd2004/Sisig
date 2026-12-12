@@ -1,3 +1,4 @@
+/* eslint-disable react/jsx-no-literals, no-restricted-syntax -- TODO(PLAT-09): out-of-scope AI demo screens (see CLAUDE_SKILLS.md); move their text to @sisig/i18n when the AI feature is scoped. */
 import { useState, useRef, useEffect } from 'react';
 import { View, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { Button, Text, TextInput, useAppColors, useThemedStyles, type AppColors } from '@sisig/ui';

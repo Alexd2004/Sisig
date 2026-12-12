@@ -1,7 +1,7 @@
 import React from 'react';
+import { useFormat } from '@sisig/i18n';
 import { StyleProp, TextStyle, ViewStyle } from 'react-native';
 import { Text } from '../Text';
-import { formatPoints, formatPointsSpoken } from '../format/format';
 import { AmountSize, amountStyles } from './amount';
 import { Badge } from './Badge';
 
@@ -34,6 +34,7 @@ export type PointsProps = PointsBaseProps &
  */
 export function Points(props: PointsProps): JSX.Element {
   const { value, testID } = props;
+  const { formatPoints, formatPointsSpoken } = useFormat();
   const text = formatPoints(value);
   const spoken = formatPointsSpoken(value);
 

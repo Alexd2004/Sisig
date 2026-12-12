@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '@sisig/i18n';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Text } from '../Text';
 import { FieldError } from './FieldError';
@@ -49,9 +50,11 @@ export function FormField({
   style,
   testID,
 }: FormFieldProps): JSX.Element {
+  const { t } = useTranslation('ui');
   const hasError = error !== undefined && error !== '';
-  const visibleLabel = required ? `${label} (required)` : label;
-  const withError = (spoken: string): string => (hasError ? `${spoken}. Error: ${error}` : spoken);
+  const visibleLabel = required ? t('form.required', { label }) : label;
+  const withError = (spoken: string): string =>
+    hasError ? t('form.withError', { label: spoken, error }) : spoken;
 
   let rendered: React.ReactNode;
   if (typeof children === 'function') {
