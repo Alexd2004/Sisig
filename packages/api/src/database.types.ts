@@ -33,6 +33,32 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"favourites": {
+                  Row: {
+                    "created_at": string,"menu_item_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"menu_item_id": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"menu_item_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "favourites_menu_item_id_fkey"
+      columns: ["menu_item_id"]
+isOneToOne: false
+      referencedRelation: "menu_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "favourites_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"home_banners": {
                   Row: {
                     "created_at": string,"cta_label": string | null,"deep_link": string | null,"ends_at": string | null,"id": string,"image_path": string | null,"is_published": boolean,"sort_order": number,"starts_at": string,"subtitle": string | null,"title": string,"updated_at": string
@@ -425,6 +451,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"store_closures": {
+                  Row: {
+                    "all_day": boolean,"closure_date": string,"created_at": string,"ends_at": string | null,"id": string,"location_id": string,"reason": string | null,"starts_at": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "all_day"?: boolean,"closure_date": string,"created_at"?: string,"ends_at"?: string | null,"id"?: string,"location_id": string,"reason"?: string | null,"starts_at"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "all_day"?: boolean,"closure_date"?: string,"created_at"?: string,"ends_at"?: string | null,"id"?: string,"location_id"?: string,"reason"?: string | null,"starts_at"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "store_closures_location_id_fkey"
+      columns: ["location_id"]
+isOneToOne: false
+      referencedRelation: "locations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"store_settings": {
+                  Row: {
+                    "contact_email": string | null,"created_at": string,"id": number,"location_id": string | null,"max_orders_per_slot": number | null,"pickup_slot_minutes": number,"social_links": NonNullable<Json>,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_email"?: string | null,"created_at"?: string,"id"?: number,"location_id"?: string | null,"max_orders_per_slot"?: number | null,"pickup_slot_minutes"?: number,"social_links"?: NonNullable<Json>,"updated_at"?: string
+                  }
+                  Update: {
+                    "contact_email"?: string | null,"created_at"?: string,"id"?: number,"location_id"?: string | null,"max_orders_per_slot"?: number | null,"pickup_slot_minutes"?: number,"social_links"?: NonNullable<Json>,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "store_settings_location_id_fkey"
+      columns: ["location_id"]
+isOneToOne: false
+      referencedRelation: "locations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"user_roles": {
                   Row: {
                     "granted_at": string,"granted_by": string | null,"role": Database["public"]['Enums']["app_role"],"updated_at": string,"user_id": string
@@ -468,7 +534,21 @@ isOneToOne: true
                 }
           }
           Views: {
-            [_ in never]: never
+            "store_public": {
+                  Row: {
+                    "address": string | null,"contact_email": string | null,"hours": Json | null,"latitude": number | null,"location_id": string | null,"longitude": number | null,"name": string | null,"phone_e164": string | null,"pickup_lead_time_minutes": number | null,"pickup_slot_minutes": number,"social_links": NonNullable<Json>,"timezone": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "store_settings_location_id_fkey"
+      columns: ["location_id"]
+isOneToOne: false
+      referencedRelation: "locations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
           }
           Functions: {
             "current_legal_document":
@@ -532,6 +612,14 @@ isOneToOne: true
 "is_staff":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_store_open":
+{ Args: { "p_at"?: string }; Returns: boolean
+                           },
+"list_favourites":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "created_at": string,"menu_item_id": string
+            }[]
+                           },
 "list_my_points_history":
 { Args: { "p_cursor_created_at"?: string,"p_cursor_id"?: string,"p_limit"?: number }; Returns: {
               "created_at": string,"delta": number,"id": string,"label_key": string,"location_id": string,"location_name": string,"redemption_id": string,"reversal_of": string,"reversed_by": string,"reward_id": string,"reward_name": string,"source_type": Database["public"]['Enums']["points_source_type"]
@@ -544,6 +632,9 @@ isOneToOne: true
                            },
 "menu_public":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"next_open_at":
+{ Args: { "p_at"?: string }; Returns: string
                            },
 "raise_sample_error":
 { Args: Record<PropertyKey, never>; Returns: undefined
