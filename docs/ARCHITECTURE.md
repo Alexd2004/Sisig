@@ -674,7 +674,7 @@ Supported: `#` to `######` headings (4 to 6 render as level 3), paragraphs, nest
 - Emphasis follows simpler rules than CommonMark: an opener closes at the first suitable delimiter run after it, so `*a *b* c*` does not nest and `*a**` stays literal. Emphasis closers and code spans are matched over the whole body, so in rare mixes (`*a `b* c`*`) emphasis can end inside a code span, or a link next to one stays plain text. It never makes HTML render or an unsafe link pressable.
 - No locale fallback: a missing `fr-CA` page returns `null`, it does not fall back to `en-CA`.
 - `hero_image_path` is exposed but not rendered: the storage buckets arrive with DATA-11.
-- After PR #29 (THEME-05) merges, images should use `AppImage`. After PR #31 (THEME-04), consumer screens show `Skeleton` while loading and `ErrorState` on failure. After PR #30 (PLAT-09), any user-facing strings go through the translation files; this renderer adds none (list bullets and numbers are not translated text).
+- Follow-ups now that THEME-05, THEME-04 and PLAT-09 are merged: images should move to `AppImage`, and consumer screens should show `Skeleton` while loading and `ErrorState` on failure. Any user-facing strings go through the translation files; this renderer adds none (list bullets and numbers are not translated text).
 
 ---
 
