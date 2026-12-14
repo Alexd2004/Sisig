@@ -33,7 +33,7 @@ flowchart TB
 | Database: concurrency | `psql` script (LOY-01) | `supabase/tests/concurrency/` | `pnpm db:test:concurrency` | `database`, every PR |
 | Edge Functions: unit | `deno test`, dependencies injected | `supabase/functions/**/*_test.ts` | see [Edge Functions](#edge-functions) | `deno-tests`, every PR |
 | Edge Functions: integration | `deno test` against local Supabase | `supabase/functions/**/integration_test.ts` | see [Edge Functions](#edge-functions) | `database`, every PR |
-| E2E: mobile | Maestro | `apps/mobile/.maestro/*.yaml` | see [Maestro](#maestro-mobile-e2e) | `e2e.yml`, nightly (Android emulator and iOS simulator) |
+| E2E: mobile | Maestro | `apps/mobile/.maestro/*.yaml` | see [Maestro](#maestro-mobile-e2e) | `e2e.yml`, nightly on the Android emulator; the iOS simulator job is advisory and off by default (see [Known Gaps](#known-gaps)) |
 | E2E: admin web | Playwright | `apps/admin/e2e/*.spec.ts` | `pnpm -F @sisig/admin test:e2e` | `e2e.yml`, nightly |
 | POS | Sandbox contract tests | Decided in QA-08 | | Planned in QA-08 |
 
@@ -162,7 +162,7 @@ A flaky test (one that passes and fails on the same code) is a bug.
 |---|---|---|
 | Every PR into `main`, and every push to `main` | `lint-and-test` (lint, typecheck, `pnpm test`, Expo checks, Android bundle), `database` (pgTAP, the points concurrency test, `db:lint`, Edge Function integration tests), `types-drift`, `secrets`, `deno-tests` (Edge Function unit tests, `fmt`, `lint`) | Yes, once branch protection requires them (see below) |
 | A PR that changes the E2E tests or `e2e.yml` | The E2E workflow, so the change is checked before merge | No |
-| Nightly (08:00 UTC) and on demand | `e2e.yml`: Maestro on the Android emulator (API 34) and the iOS simulator, Playwright on Chromium | No; failures are triaged the next working day |
+| Nightly (08:00 UTC) and on demand | `e2e.yml`: Maestro on the Android emulator (API 34), Playwright on Chromium; Maestro on the iOS simulator only when enabled (see [Known Gaps](#known-gaps)) | No; failures are triaged the next working day |
 | Before a release | Everything above green on the release commit, plus the Maestro flows and a manual pass on the real devices in the [QA.md device matrix](./QA.md#device-and-os-test-matrix), against staging (or the hosted dev project until DEVOPS-01) | Release gate |
 
 To run the E2E workflow on demand: Actions, **E2E**, **Run workflow**. GitHub emails a scheduled run's failure only to the person who last changed the `cron` line, so the sprint facilitator checks the Actions tab each morning.
@@ -186,4 +186,5 @@ plus `types-drift` and `secrets`, as [DEVOPS-02-CI.md](./DEVOPS-02-CI.md#require
 - **POS contract tests:** QA-08.
 - **Shared test data:** QA-03.
 - **E2E against a real backend:** the nightly flows run with no backend. A later ticket can start local Supabase in the Android job (the emulator reaches the host at `10.0.2.2`) so flows can sign in.
+- **iOS simulator in CI:** the `maestro-ios` job exists but is advisory and off by default. GitHub's hosted macOS image pairs Xcode 16.0 to 16.2 with iOS 18.5+ simulator runtimes only, and those Xcodes can't run them, while React Native 0.74 (Expo SDK 51) doesn't build with Xcode 16.3 or later. Start it by hand (Actions, E2E, Run workflow, tick **ios**) or set the repository variable `E2E_IOS_ENABLED=true`. Turn it on for nightly with the Expo SDK upgrade (DEVOPS-08 policy) that allows a newer Xcode.
 - **iOS locally:** the team's Mac has no full Xcode ([LOCAL-DEVELOPMENT.md](./LOCAL-DEVELOPMENT.md#ios)), so iOS flows run only in CI.
