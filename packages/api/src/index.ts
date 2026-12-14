@@ -77,6 +77,42 @@ export type {
 } from './cms';
 export { useCreateOrder, useRedeemPoints, optimisticUpdate } from './mutations';
 export type { OptimisticUpdateConfig } from './mutations';
+export {
+  OFFER_TYPES,
+  OFFER_AUDIENCES,
+  OFFER_CLAIM_STATUSES,
+  REDEMPTION_CHANNELS,
+  OFFER_CONFIG_ERROR_KEYS,
+  OFFER_CONFIG_DB_ONLY_ERROR_KEYS,
+  OFFER_AUDIENCE_PARAMS_ERROR_KEYS,
+  OFFER_ROW_ERROR_KEYS,
+  OFFER_ROW_DB_ONLY_ERROR_KEYS,
+  offerConfigErrors,
+  offerAudienceParamsErrors,
+  offerConfigSchema,
+  offerAudienceParamsSchema,
+  offerInputSchema,
+  offerErrorKeysFromDbError,
+} from './offers';
+export type {
+  Offer,
+  OfferClaim,
+  OfferType,
+  OfferAudience,
+  OfferClaimStatus,
+  RedemptionChannel,
+  OfferInput,
+  OfferConfigByType,
+  PercentOffConfig,
+  AmountOffConfig,
+  FreeItemConfig,
+  BogoConfig,
+  BonusPointsConfig,
+  OfferErrorKey,
+  OfferConfigErrorKey,
+  OfferAudienceParamsErrorKey,
+  OfferRowErrorKey,
+} from './offers';
 export type { Database } from './database.types';
 export {
   ALLOWED_IMAGE_MIME_TYPES,

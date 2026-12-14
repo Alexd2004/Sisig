@@ -241,6 +241,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"offer_claims": {
+                  Row: {
+                    "claimed_at": string,"created_at": string,"expires_at": string | null,"id": string,"idempotency_key": string,"offer_id": string,"order_id": string | null,"redeemed_at": string | null,"redeemed_by": string | null,"redeemed_channel": Database["public"]['Enums']["redemption_channel"] | null,"redemption_code": string,"status": Database["public"]['Enums']["offer_claim_status"],"updated_at": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "claimed_at"?: string,"created_at"?: string,"expires_at"?: string | null,"id"?: string,"idempotency_key": string,"offer_id": string,"order_id"?: string | null,"redeemed_at"?: string | null,"redeemed_by"?: string | null,"redeemed_channel"?: Database["public"]['Enums']["redemption_channel"] | null,"redemption_code": string,"status"?: Database["public"]['Enums']["offer_claim_status"],"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "claimed_at"?: string,"created_at"?: string,"expires_at"?: string | null,"id"?: string,"idempotency_key"?: string,"offer_id"?: string,"order_id"?: string | null,"redeemed_at"?: string | null,"redeemed_by"?: string | null,"redeemed_channel"?: Database["public"]['Enums']["redemption_channel"] | null,"redemption_code"?: string,"status"?: Database["public"]['Enums']["offer_claim_status"],"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "offer_claims_offer_id_fkey"
+      columns: ["offer_id"]
+isOneToOne: false
+      referencedRelation: "offers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "offer_claims_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "offer_claims_redeemed_by_fkey"
+      columns: ["redeemed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "offer_claims_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"offers": {
+                  Row: {
+                    "archived_at": string | null,"audience": Database["public"]['Enums']["offer_audience"],"audience_params": NonNullable<Json>,"claim_validity_days": number | null,"claimed_count": number,"config": NonNullable<Json>,"created_at": string,"description": string | null,"ends_at": string | null,"id": string,"image_path": string | null,"is_active": boolean,"min_spend_cents": number,"offer_type": Database["public"]['Enums']["offer_type"],"per_user_limit": number,"redeemable_channels": (Database["public"]['Enums']["redemption_channel"])[],"sort_order": number,"starts_at": string | null,"terms": string | null,"title": string,"total_cap": number | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"audience"?: Database["public"]['Enums']["offer_audience"],"audience_params"?: NonNullable<Json>,"claim_validity_days"?: number | null,"claimed_count"?: number,"config"?: NonNullable<Json>,"created_at"?: string,"description"?: string | null,"ends_at"?: string | null,"id"?: string,"image_path"?: string | null,"is_active"?: boolean,"min_spend_cents"?: number,"offer_type": Database["public"]['Enums']["offer_type"],"per_user_limit"?: number,"redeemable_channels"?: (Database["public"]['Enums']["redemption_channel"])[],"sort_order"?: number,"starts_at"?: string | null,"terms"?: string | null,"title": string,"total_cap"?: number | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"audience"?: Database["public"]['Enums']["offer_audience"],"audience_params"?: NonNullable<Json>,"claim_validity_days"?: number | null,"claimed_count"?: number,"config"?: NonNullable<Json>,"created_at"?: string,"description"?: string | null,"ends_at"?: string | null,"id"?: string,"image_path"?: string | null,"is_active"?: boolean,"min_spend_cents"?: number,"offer_type"?: Database["public"]['Enums']["offer_type"],"per_user_limit"?: number,"redeemable_channels"?: (Database["public"]['Enums']["redemption_channel"])[],"sort_order"?: number,"starts_at"?: string | null,"terms"?: string | null,"title"?: string,"total_cap"?: number | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"order_items": {
                   Row: {
                     "created_at": string,"id": string,"order_id": string,"product_id": string,"quantity": number,"unit_price": number
@@ -551,7 +603,30 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "current_legal_document":
+            "claim_offer":
+{ Args: { "p_idempotency_key": string,"p_offer_id": string }; Returns: {
+              "claimed_at": string,
+"created_at": string,
+"expires_at": string | null,
+"id": string,
+"idempotency_key": string,
+"offer_id": string,
+"order_id": string | null,
+"redeemed_at": string | null,
+"redeemed_by": string | null,
+"redeemed_channel": Database["public"]['Enums']["redemption_channel"] | null,
+"redemption_code": string,
+"status": Database["public"]['Enums']["offer_claim_status"],
+"updated_at": string,
+"user_id": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "offer_claims"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"current_legal_document":
 { Args: { "p_at"?: string,"p_doc_type": Database["public"]['Enums']["legal_document_type"],"p_locale": string }; Returns: {
               "body_md": string,
 "created_at": string,
@@ -667,7 +742,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "customer"|"staff"|"admin"|"owner","legal_document_type": "privacy_policy"|"terms_of_service"|"loyalty_terms"|"contest_rules","loyalty_earn_base": "pre_tax_subtotal"|"post_tax_total","loyalty_expiry_policy": "none"|"inactivity","loyalty_rounding_mode": "down"|"nearest"|"up","order_status": "pending"|"confirmed"|"preparing"|"ready"|"completed"|"cancelled","points_source_type": "pos_purchase"|"qr_counter"|"receipt"|"admin_adjust"|"reward_redeem"|"redemption_refund"|"offer_bonus"|"expiry"|"reversal"|"signup_bonus","pos_type": "square"|"toast","redemption_channel": "counter"|"pickup","redemption_status": "issued"|"fulfilled"|"cancelled"|"expired"
+            "app_role": "customer"|"staff"|"admin"|"owner","legal_document_type": "privacy_policy"|"terms_of_service"|"loyalty_terms"|"contest_rules","loyalty_earn_base": "pre_tax_subtotal"|"post_tax_total","loyalty_expiry_policy": "none"|"inactivity","loyalty_rounding_mode": "down"|"nearest"|"up","offer_audience": "all"|"new_members"|"birthday_month"|"inactive","offer_claim_status": "claimed"|"redeemed"|"expired"|"void","offer_type": "percent_off"|"amount_off"|"free_item"|"bogo"|"bonus_points","order_status": "pending"|"confirmed"|"preparing"|"ready"|"completed"|"cancelled","points_source_type": "pos_purchase"|"qr_counter"|"receipt"|"admin_adjust"|"reward_redeem"|"redemption_refund"|"offer_bonus"|"expiry"|"reversal"|"signup_bonus","pos_type": "square"|"toast","redemption_channel": "counter"|"pickup","redemption_status": "issued"|"fulfilled"|"cancelled"|"expired"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -783,7 +858,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["customer", "staff", "admin", "owner"],"legal_document_type": ["privacy_policy", "terms_of_service", "loyalty_terms", "contest_rules"],"loyalty_earn_base": ["pre_tax_subtotal", "post_tax_total"],"loyalty_expiry_policy": ["none", "inactivity"],"loyalty_rounding_mode": ["down", "nearest", "up"],"order_status": ["pending", "confirmed", "preparing", "ready", "completed", "cancelled"],"points_source_type": ["pos_purchase", "qr_counter", "receipt", "admin_adjust", "reward_redeem", "redemption_refund", "offer_bonus", "expiry", "reversal", "signup_bonus"],"pos_type": ["square", "toast"],"redemption_channel": ["counter", "pickup"],"redemption_status": ["issued", "fulfilled", "cancelled", "expired"]
+            "app_role": ["customer", "staff", "admin", "owner"],"legal_document_type": ["privacy_policy", "terms_of_service", "loyalty_terms", "contest_rules"],"loyalty_earn_base": ["pre_tax_subtotal", "post_tax_total"],"loyalty_expiry_policy": ["none", "inactivity"],"loyalty_rounding_mode": ["down", "nearest", "up"],"offer_audience": ["all", "new_members", "birthday_month", "inactive"],"offer_claim_status": ["claimed", "redeemed", "expired", "void"],"offer_type": ["percent_off", "amount_off", "free_item", "bogo", "bonus_points"],"order_status": ["pending", "confirmed", "preparing", "ready", "completed", "cancelled"],"points_source_type": ["pos_purchase", "qr_counter", "receipt", "admin_adjust", "reward_redeem", "redemption_refund", "offer_bonus", "expiry", "reversal", "signup_bonus"],"pos_type": ["square", "toast"],"redemption_channel": ["counter", "pickup"],"redemption_status": ["issued", "fulfilled", "cancelled", "expired"]
           }
         }
 } as const

@@ -33,6 +33,7 @@ PR description is gone from `main`, so it belongs here or in the migration itsel
 - [CMS content (DATA-10)](#cms-content-data-10)
 - [Store settings, hours and favourites](#store-settings-hours-and-favourites)
 - [Storage: public images](#storage-public-images)
+- [Offers](#offers)
 - [Rules for the LOY tickets](#rules-for-the-loy-tickets)
 - [Migration lifecycle](#migration-lifecycle)
 - [Working with the hosted dev project](#working-with-the-hosted-dev-project)
@@ -419,6 +420,8 @@ of once per row. The newer policies do this.
 | `store_settings` (DATA-09) | the `store_public` columns only | all | all | UPDATE by admins and owners only; no INSERT or DELETE for any role (singleton) | SQL for now; A5 admin later |
 | `store_closures` (DATA-09) | all | all | all | INSERT, UPDATE and DELETE by admins and owners only | SQL for now; A5 admin later |
 | `favourites` (DATA-09) | nothing (no grants) | own rows | own rows only (no staff policy) | member INSERT and DELETE of own rows; no UPDATE | The app, directly |
+| `offers` | live offers | live offers | all | INSERT and UPDATE of the editable columns by admins and owners only (`is_admin()`); no `claimed_count`, no DELETE | Admin offer editor (CMS-03) through PostgREST. Added in DATA-05 |
+| `offer_claims` | nothing (no grants) | own claims | all | none (SELECT only) | `claim_offer` RPC; redemption RPCs later (OFFR). Added in DATA-05 |
 
 ### Functions in `public` and `private`
 
@@ -441,13 +444,17 @@ of once per row. The newer policies do this.
 | `public.is_store_open(p_at)`, `public.next_open_at(p_at)` (DATA-09) | invoker | `anon`, `authenticated`, `service_role` | Is the ordering store open; when it next opens |
 | `public.list_favourites()` (DATA-09) | invoker | `authenticated`, `service_role` | The caller's favourites without archived items |
 | `private.is_valid_weekly_hours(p_hours)` (DATA-09) | invoker | none (used by the `locations_hours_valid` check) | Validate the hours JSON shape |
+| `public.claim_offer(p_offer_id, p_idempotency_key)` | definer | `authenticated` (not `anon` or `service_role`) | Claim an offer after server-side eligibility checks (DATA-05) |
+| `private.offer_config_errors(type, config)`, `private.offer_audience_params_errors(audience, params)` and their per-type helpers | invoker | the offers trigger only | Pure validators returning error keys (DATA-05) |
+| `private.enforce_offer_rules()` | definer | trigger on `offers` | Material-field lock, config validation, `claimed_count` start, `updated_at` (DATA-05) |
+| `private.enforce_offer_claim_limits()` | definer | trigger on `offer_claims` | Per-member limit, total cap, `claimed_count` (DATA-05) |
 
 Every function sets `search_path = ''` and schema-qualifies what it touches. The generated
 types list the functions clients can call: the three helpers, `set_user_role`,
 `current_loyalty_settings`, `get_my_points_summary` and `list_my_points_history` (and the
 DATA-13 sample `raise_sample_error`), (added in DATA-10) `current_legal_document`,
 `list_users_missing_legal_acceptance` and `random_active_verse`, and (DATA-09)
-`is_store_open`, `next_open_at` and `list_favourites`.
+`is_store_open`, `next_open_at` and `list_favourites`, and (DATA-05) `claim_offer`.
 
 ## Schema reference
 
@@ -612,14 +619,17 @@ keys either and are not drawn.
 | `store_settings` | Store settings singleton | `id = 1` only; contact email, social links, pickup slot length, orders per slot; `location_id` is the ordering store | DATA-09 |
 | `store_closures` | Holidays and private events | All day or a time range on one local date; deleted with the location | DATA-09 |
 | `favourites` | Member favourite menu items | Primary key `(user_id, menu_item_id)`; deleted with the profile | DATA-09 |
+| `offers` | Offers members claim | `config` validated per `offer_type`; window, limit and cap checks; `offer_type` and `config` locked once claimed; see [Offers](#offers) | DATA-05 |
+| `offer_claims` | Members' claims of offers | Unique `redemption_code`; `(user_id, idempotency_key)` unique; limits and cap enforced by a trigger | DATA-05 |
 | `private.job_runs` | Log for scheduled jobs | Status `running`, `success` or `error`; no job writes it yet | DATA-01 |
 
 The money and points checks on `products`, `orders` and `order_items` were added
 `NOT VALID`: Postgres checks new and updated rows, but not rows that existed before.
 A later migration will validate them (see [Audit queries](#audit-queries-for-the-open-not-valid-checks)).
 
-No table has a trigger that maintains `updated_at`. Only `set_user_role` sets it, on
-`user_roles`. The DATA-10 tables follow the same rule: set it in the UPDATE.
+Only `offers` has a trigger that maintains `updated_at` (DATA-05). Elsewhere `set_user_role`
+sets it on `user_roles`, and other tables leave it to the writer. The DATA-10 tables follow
+the same rule: set it in the UPDATE.
 
 ### Enums
 
@@ -633,8 +643,11 @@ No table has a trigger that maintains `updated_at`. Only `set_user_role` sets it
 | `loyalty_expiry_policy` | `none`, `inactivity` |
 | `points_source_type` | `pos_purchase`, `qr_counter`, `receipt`, `admin_adjust`, `reward_redeem`, `redemption_refund`, `offer_bonus`, `expiry`, `reversal`, `signup_bonus` |
 | `redemption_status` | `issued`, `fulfilled`, `cancelled`, `expired` |
-| `redemption_channel` | `counter`, `pickup` |
+| `redemption_channel` | `counter`, `pickup` (also `offers.redeemable_channels` and `offer_claims.redeemed_channel`) |
 | `legal_document_type` | `privacy_policy`, `terms_of_service`, `loyalty_terms`, `contest_rules` (DATA-10) |
+| `offer_type` | `percent_off`, `amount_off`, `free_item`, `bogo`, `bonus_points` (DATA-05) |
+| `offer_audience` | `all`, `new_members`, `birthday_month`, `inactive` (DATA-05) |
+| `offer_claim_status` | `claimed`, `redeemed`, `expired`, `void` (DATA-05) |
 
 ### Removed objects
 
@@ -1302,16 +1315,13 @@ the DATA-15 cleanup job:
   - Archived, inactive and sold-out rows still count, because they can be restored.
   - The `.thumb` variant of a referenced image counts too.
 - **What it checks:**
-  - It checks `menu_items.image_path`, `menu_categories.image_path` and
-    `rewards.image_path`.
+  - It checks `menu_items.image_path`, `menu_categories.image_path`, `rewards.image_path`,
+    and DATA-10's `pages.hero_image_path` and `home_banners.image_path`.
   - `products.image_url` is a legacy full URL and is ignored.
-  - **DATA-10 (PR #28)** adds `pages.hero_image_path` and `home_banners.image_path`.
-    Whichever of DATA-10 and DATA-11 merges second adds a migration that re-creates the
-    function with those columns.
   - The drift test in `18_image_storage.sql` fails while any `public` `*image_path` column
     is not read by the function (it looks for `select <column> from public.<table>` in the
-    function body). If DATA-10 merges after this, its CI fails until it adds the migration.
-    If this merges after DATA-10, this PR adds it.
+    function body). A ticket that adds an image column must re-create the function in a new
+    migration.
 - **Grace period:** an object written (`greatest(created_at, updated_at)`) less than
   `p_older_than` ago is not reported, because the admin may not have saved the row yet.
   DATA-15 should check that an object is still returned by the function right before it
@@ -1333,6 +1343,138 @@ the DATA-15 cleanup job:
   `supabase db push --dry-run` against hosted dev first.
 - **Local stack:** a local stack started with `-x storage-api` still has the storage tables,
   so the pgTAP tests run, but uploads need storage-api. CI starts it.
+
+## Offers
+
+Added in DATA-05. `public.offers` and `public.offer_claims` are the offers data model shared
+by the OFFR RPCs, the app's offer screens (A4) and the admin offer editor (CMS-03). The
+migrations are `*_create_offer_validators.sql`, `*_create_offers.sql`,
+`*_create_offer_claims.sql` and `*_create_claim_offer.sql`.
+
+### `offers`: config per type
+
+`offer_type` decides the shape of `config`. Every type rejects keys it does not list
+(`offer_config.unknown_key`), and a JSON `null` counts as absent.
+
+| `offer_type` | `config` | Rules |
+| --- | --- | --- |
+| `percent_off` | `{"percent": 10, "max_discount_cents": 500}` | `percent` integer 1 to 100, required; `max_discount_cents` integer 1 to 1,000,000, optional |
+| `amount_off` | `{"amount_cents": 300}` | integer 1 to 1,000,000, required |
+| `free_item` | `{"menu_item_id": "<uuid>"}` | required; the menu item must exist and not be archived |
+| `bogo` | `{"buy_menu_item_id" or "buy_category_id", "get_menu_item_id" or "get_category_id"}` | exactly one buy target and exactly one get target; each must exist and not be archived |
+| `bonus_points` | `{"flat_points": 50}` or `{"multiplier": 2}` | exactly one; `flat_points` integer 1 to 100,000; `multiplier` a number above 1 and at most 5 |
+
+`audience` decides who may claim and `audience_params` tunes it: `all` and `birthday_month`
+take `{}`, `new_members` takes `{"days": 1-365}` and `inactive` takes `{"days": 1-730}`.
+
+Row rules are named CHECK constraints: `offers_window_order` (`ends_at` after `starts_at`),
+`offers_per_user_limit_positive`, `offers_total_cap_positive`,
+`offers_total_cap_not_below_claimed` (an admin cannot lower the cap below the claims already
+made), `offers_min_spend_cents_non_negative`, `offers_claim_validity_days_range` (1 to 365),
+`offers_redeemable_channels_not_empty` and `offers_title_not_blank`. Defaults: one claim per
+member, audience `all`, both channels, inactive, no minimum spend.
+
+### One set of error keys for the database and the forms
+
+Each `offer_type` has its own SQL function (`private.offer_config_errors_<type>`), and
+`private.offer_config_errors(type, config)` dispatches to it. It returns the sorted error keys
+(`offer_config.<field>.required | invalid_type | out_of_range`, plus `offer_config.not_object`,
+`offer_config.unknown_key`, `offer_config.bogo.buy_target_required`,
+`offer_config.bogo.get_target_required` and `offer_config.bonus_points.mode_required`).
+`private.offer_audience_params_errors` does the same for `audience_params`.
+
+The BEFORE INSERT OR UPDATE trigger `offers_enforce_rules` runs them and adds the
+database-only keys `offer_config.<field>.not_found` for a missing or archived menu item or
+category. It raises SQLSTATE `23514` with the constraint `offers_config_invalid` (or
+`offers_audience_params_invalid`), the message `<constraint>: <keys>` and the keys
+comma-separated in DETAIL. It re-validates only when `offer_type`, `config`, `audience` or
+`audience_params` change, so archiving a menu item does not block other edits of an offer
+that uses it.
+
+`packages/api/src/offers.ts` runs the same rules in TypeScript (`offerConfigErrors`,
+`offerAudienceParamsErrors`) and wraps them in zod (`offerConfigSchema(type)`,
+`offerAudienceParamsSchema(audience)` and `offerInputSchema` for the whole form). Issue
+messages are the same keys, and row rules use the constraint names. `offerErrorKeysFromDbError`
+turns a PostgREST error into the same keys. The case table in
+`supabase/tests/database/18_offer_config.sql` is run by pgTAP against SQL and by
+`packages/api/src/offer-rules-drift.test.ts` against TypeScript, and the Jest test fails if a
+key has no case. To change a rule: a new migration with `create or replace` on the SQL
+function, the same change in `offers.ts`, and a case row.
+
+These errors reach only admins, so they are not DATA-13 domain codes and add nothing to
+`private.app_error_catalog()`.
+
+### Material-field lock
+
+Once `claimed_count > 0`, `offer_type` and `config` cannot change: the trigger raises `55000`
+with a message that starts `offers_material_locked:` and tells the admin to duplicate the
+offer and archive this one, so the reward never changes under members who claimed it. Only
+those two columns are locked, as the ticket specifies: `min_spend_cents`,
+`redeemable_channels`, the dates, the limits, `is_active` and `archived_at` stay editable, and
+OFFR checks the first two against the live offer at redemption. Writing back an equal
+`config` is not a change.
+
+### Access
+
+- Everyone, `anon` included, reads live offers: `is_active`, not archived, and inside the
+  optional `starts_at`/`ends_at` window. Staff read every offer.
+- Admins and owners (`is_admin()`, from the token as for `app_config`) insert and update
+  through column grants that leave out `id`, `claimed_count`, `created_at` and `updated_at`.
+  There is no DELETE: `archived_at` is the soft delete, and claims reference offers with
+  `ON DELETE RESTRICT`.
+- `offer_claims`: members read their own claims and staff read all. No API role, not even
+  `service_role`, can insert, update or delete (AC4).
+
+### Claiming: `claim_offer`
+
+`public.claim_offer(p_offer_id, p_idempotency_key)` is `SECURITY DEFINER` and executable by
+`authenticated` only. The member is `auth.uid()`; every other input is read from the
+database.
+
+1. A caller without a user id gets `42501`; a blank key, or one longer than 128 characters,
+   gets `22023`.
+2. It locks the offer row, so a double tap runs one claim at a time.
+3. The member's claim with the same key is returned unchanged, even after the offer ends.
+   The same key on another (visible) offer is `IDEMPOTENCY_CONFLICT` (SS009), also when both requests
+   arrive at once.
+4. Eligibility failures raise `OFFER_NOT_ELIGIBLE` (SS004) with the context `reason`:
+   `not_available`, `ended` or `audience`. `not_available` covers a missing offer and every
+   offer members were never shown (inactive, archived, not started). It is checked before
+   the key conflict, so the RPC does not reveal that such an offer exists. `ended` stays
+   separate on purpose: members may have seen the offer while it was live. The audience
+   rules:
+   - `new_members`: the profile was created within `days`.
+   - `birthday_month`: `profiles.birthday_month` is the current month in the chain's time
+     zone (`private.chain_timezone()`, `America/Edmonton`).
+   - `inactive`: the account is older than `days`, and the ledger has no `pos_purchase`,
+     `qr_counter`, `receipt` or `reward_redeem` entry in that time.
+5. It inserts the claim with a random 8-character code (no 0, O, 1, I or L).
+   `expires_at` is `claimed_at + claim_validity_days`, otherwise the offer's `ends_at`,
+   otherwise NULL.
+
+The limits are in the database, not only in the RPC. The BEFORE INSERT trigger
+`offer_claims_enforce_limits` locks the offer and refuses the claim with
+`OFFER_LIMIT_REACHED` (SS006) when the member holds `per_user_limit` claims that are not void.
+It refuses with `OFFER_CAP_REACHED` (SS005) when `claimed_count` has reached `total_cap`.
+Otherwise it increments `claimed_count`. In this ticket `claimed_count` only goes up: the
+per-member limit ignores void claims, but `claimed_count` (and so the cap) counts every claim
+made. The OFFR ticket that adds voiding decides how a void frees a slot, keeping the
+material-field lock in mind.
+
+`min_spend_cents` and `redeemable_channels` are checked at redemption (OFFR), not when a
+member claims.
+
+A claim can stay redeemable after its offer ends or is archived (`expires_at` is not capped
+by `ends_at`), but the offers read policy then hides the offer from the member: they can
+read their claim row, not the offer's title, terms or config. The wallet screen (A4) or the
+OFFR tickets need a read path for it, either a policy that lets members read offers they
+hold a claim on or a `SECURITY DEFINER` read RPC. DATA-05 keeps public reads to live offers
+only.
+
+`profiles.birthday_month` is editable by the member until `birthday_locked_at` is set, and
+nothing sets it yet. A member could therefore change their birthday month to claim a
+birthday offer, and `per_user_limit` is the only bound. Requiring `birthday_locked_at` is a
+follow-up for the ticket that locks birthdays.
 
 ## Rules for the LOY tickets
 
@@ -1691,6 +1833,9 @@ and run in file-name order.
 | `13_store_settings.sql` | Added in DATA-09. Singleton (`id` check, primary key, no insert or delete for admins); constraints on settings, closures and `locations.hours`; `anon` reads only the `store_public` fields; customer and admin writes; `is_store_open` for normal hours, overnight ranges, closures and both 2027 DST change dates; `next_open_at` |
 | `13_favourites.sql` | Added in DATA-09. Structure, grants and policies; `anon` refused; own rows only; a repeated add with `on conflict do nothing` leaves one row; `list_favourites` drops archived items and hidden categories (also for staff); deleting a member deletes their favourites |
 | `18_image_storage.sql` | DATA-11: both image buckets are public with the 2 MB and jpeg/png/webp limits; the four `storage.objects` policies; `anon`, members and staff cannot upload, change, delete or list; admins and owners upload, replace and delete within the path convention, and nothing else (wrong folder, non-hash name, other extension, other bucket, rename); `orphaned_storage_objects` grants, grace period (including re-uploads), thumbnails and archived rows; drift guard: the function reads every `public` `*image_path` column |
+| `18_offer_config.sql` | DATA-05 AC1: the shared case table against the SQL validators; AC1 examples rejected by the trigger with their keys, constraint name and DETAIL; missing or archived menu references; `audience_params`; re-validation on update |
+| `18_offers.sql` | DATA-05: columns, policies, table and column grants; AC2 window, limit and other row checks; AC3 material-field lock; cap below claims; `updated_at`; live-only reads for `anon` and members; admin-only writes; no DELETE |
+| `18_offer_claims.sql` | DATA-05: AC4 no client writes; `claim_offer` grants; claim, idempotency and conflict; per-member limit and cap, including a direct insert; eligibility reasons; each audience; own-claims visibility; refused callers and keys |
 
 How the tests work:
 
@@ -1774,7 +1919,7 @@ Local-stack problems (Docker, `db:reset`, stale types, function 500s) are in
    cases.
 9. **Money and points checks are `NOT VALID`.** Old rows are not checked until a validating
    migration runs.
-10. **`updated_at` is not maintained.** No table has an `updated_at` trigger.
+10. **`updated_at` is mostly not maintained.** Only `offers` (DATA-05) has a trigger for it.
 11. **Error mapping is out of date.** `normalizeError` still maps the old `PERM` and
     `NTFND` codes, which the database no longer raises, and does not map `P0002`.
 12. **Postgres versions differ.** The local stack and CI run Postgres 15; hosted dev runs
