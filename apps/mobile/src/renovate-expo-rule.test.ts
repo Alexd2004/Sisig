@@ -22,6 +22,8 @@ const SDK_COUPLED = [
   '@types/react',
   '@types/react-native',
   'react-test-renderer',
+  // Pinned to the version react-native uses; Metro needs it to bundle image imports (DSGN-07).
+  '@react-native/assets-registry',
 ];
 
 type PackageRule = {

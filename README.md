@@ -141,14 +141,15 @@ Database tests (pgTAP) live in `supabase/tests/database/` and run with `pnpm db:
 
 ### Pending client assets
 
-The values below are placeholders until the client supplies final assets. Do not treat them as brand decisions.
+Rows marked "Added in DSGN-07" now use the client's logo and colours. The other rows are placeholders until the client supplies final assets: do not treat them as brand decisions.
 
 | Asset | Current placeholder | Where to change |
 |---|---|---|
-| Brand colour palette (light and dark) | Placeholder palette tuned to pass WCAG AA. It is not the brand palette. | `packages/ui/src/theme/brand.ts` (`palette`, `lightTheme`, `darkTheme`) |
+| Brand colour palette (light and dark) | **Added in DSGN-07:** red `#FC0000`, black and white sampled from the client logo; accessible reds for text and buttons. Success, warning and danger colours are still placeholders. See [docs/BRAND-ASSETS.md](docs/BRAND-ASSETS.md). | `packages/ui/src/theme/brand.ts` (`palette`, `lightTheme`, `darkTheme`, `brandColors`) |
 | Brand fonts (body and heading) | Inter from Google Fonts via `@expo-google-fonts/inter` (Regular 400 and SemiBold 600). Package metadata lists `MIT AND OFL-1.1`. Confirm the licence before any release. | `brandFonts` in `brand.ts`; the `expo-font` plugin entry in `apps/mobile/app.json`; the imports in `apps/mobile/app/_layout.tsx` |
 | Licensed font files and final brand fonts | Not yet received from the client | Client input. Replace the placeholder fonts when they arrive. |
-| App icon, adaptive icon, splash and favicon | Solid placeholder images (PR #17). Final artwork comes with DSGN-01. | `apps/mobile/assets/` |
+| App icon, adaptive icon, splash and favicon | **Added in DSGN-07** from the client's final logo, pending the owner's written sign-off on the icon. Dev/staging icon variants wait for DEVOPS-01. See [docs/BRAND-ASSETS.md](docs/BRAND-ASSETS.md). | `apps/mobile/assets/`, `apps/mobile/app.json` |
+| Logo font licence and logo usage rights | Not yet confirmed (LEGAL-12) | Owner confirms in writing; see [docs/BRAND-ASSETS.md](docs/BRAND-ASSETS.md) |
 | Custom food and loyalty icons, empty-state illustrations, image fallback | Original placeholder drawings (added in THEME-05). Final art comes with DSGN-01. Licences in [docs/licences.md](docs/licences.md). | `packages/ui/src/icons/custom.tsx`, `packages/ui/src/illustrations/Illustration.tsx` |
 
 ## Continuous Integration (DEVOPS-02)

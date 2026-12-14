@@ -159,5 +159,8 @@
     "footer": "Sisig Eh! Mobile App",
     "version": "Version {{version}}",
     "copyright": "© 2024 Sisig. All rights reserved."
+  },
+  "brand": {
+    "wordmarkA11y": "Sisig Eh!"
   }
 }

@@ -84,7 +84,7 @@ export type { HapticEvent } from './haptics/hapticEvents';
 // Theme
 export { useAppColors, useThemedStyles } from './theme/hooks';
 export type { AppColors } from './theme/hooks';
-export { brandFonts, darkTheme, FONT_SCALE_CAP, lightTheme } from './theme/brand';
+export { brandColors, brandFonts, darkTheme, FONT_SCALE_CAP, lightTheme } from './theme/brand';
 export { tamaguiConfig } from './tamagui.config';
 export { TamaguiProvider, Theme } from '@tamagui/core';
 
