@@ -48,6 +48,10 @@ as $$
     select image_path from public.menu_categories where image_path is not null
     union
     select image_path from public.rewards where image_path is not null
+    union
+    select hero_image_path from public.pages where hero_image_path is not null
+    union
+    select image_path from public.home_banners where image_path is not null
   ),
   referenced_with_thumbnails as (
     select path from referenced
