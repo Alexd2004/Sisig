@@ -14,13 +14,14 @@ This guide explains how the Sisig Eh! rewards app fits together: the apps and pa
 6. [PLAT-06: Remote Config and Forced Update](#plat-06-remote-config-and-forced-update)
 7. [PLAT-09: Internationalisation and Formatting](#plat-09-internationalisation-and-formatting)
 8. [THEME-01: Design System](#theme-01-design-system)
-9. [Claude Integration](#claude-integration)
-10. [Integration Points](#integration-points)
-11. [Development Workflow](#development-workflow)
-12. [Deployment Strategy](#deployment-strategy)
-13. [Summary of Key Decisions](#summary-of-key-decisions)
-14. [Next Steps](#next-steps)
-15. [Related Documents](#related-documents)
+9. [MORE-06: CMS Content Renderer](#more-06-cms-content-renderer)
+10. [Claude Integration](#claude-integration)
+11. [Integration Points](#integration-points)
+12. [Development Workflow](#development-workflow)
+13. [Deployment Strategy](#deployment-strategy)
+14. [Summary of Key Decisions](#summary-of-key-decisions)
+15. [Next Steps](#next-steps)
+16. [Related Documents](#related-documents)
 
 ---
 
@@ -370,10 +371,10 @@ Steps 3 to 5 each run in their own `try`/`catch`, and a failure is logged, not t
 ### Queries, mutations and the persisted cache
 
 - **QueryClient** (`packages/api/src/query-client.ts`): queries default to a 60-second `staleTime`. `shouldRetryQuery` retries only network and 5xx failures, up to 3 times. Mutations never retry.
-- **Query keys** (`packages/api/src/query-keys.ts`): every key comes from the `keys` factory (`auth`, `menu`, `orders`, `loyalty`, `config`, `profile`). Invalidate by prefix, for example `keys.menu.all()`.
+- **Query keys** (`packages/api/src/query-keys.ts`): every key comes from the `keys` factory (`auth`, `menu`, `orders`, `loyalty`, `config`, `cms`, `profile`; `cms` added in MORE-06). Invalidate by prefix, for example `keys.menu.all()`.
 - **Query hooks** (`packages/api/src/hooks/useMenu.ts`): `useMenu` (5-minute `staleTime`), `menuCategoriesQueryOptions` and `useMenuCategories` (10 minutes), and `useProduct` (5 minutes). Each takes the Supabase client as an argument.
 - **Mutations** (`packages/api/src/mutations.ts`): `useCreateOrder` inserts into `orders` and `order_items` and invalidates `keys.orders.all()`. `useRedeemPoints` always throws `redeem_loyalty_reward RPC is not implemented yet` until the redemption RPC exists (planned, LOY-03). Both keep their invalidation when a caller passes its own `onSuccess` (PR #11). `optimisticUpdate` applies an update and rolls it back on error.
-- **Persisted cache** (`apps/mobile/src/lib/query-persistence.ts`): `PersistQueryClientProvider` writes the cache to AsyncStorage under `sisig.query-cache`, unencrypted, with a 24-hour `maxAge` and buster `v1`. Only successful queries whose key starts with an allowlisted prefix are written: `['menu']` and `['loyalty', 'rewards']`. Points, profile, orders and auth are never written to disk, and mutations are never persisted.
+- **Persisted cache** (`apps/mobile/src/lib/query-persistence.ts`): `PersistQueryClientProvider` writes the cache to AsyncStorage under `sisig.query-cache`, unencrypted, with a 24-hour `maxAge` and buster `v1`. Only queries that hold data and whose key starts with an allowlisted prefix are written: `['menu']`, `['loyalty', 'rewards']` and `['cms']` (public CMS content, added in MORE-06). A query whose latest refetch failed (for example offline) still holds its last good data and is still written while that data is under 24 hours old, so a failed offline refetch does not wipe the disk copy; older data is dropped as before (changed in MORE-06; before, only queries with status `success` were written). Such a query restores with status `error` and its data, so screens should render `data` when present. Points, profile, orders and auth are never written to disk, and mutations are never persisted.
 
 No screen calls these hooks or mutations yet.
 
@@ -594,6 +595,8 @@ export function Title(): JSX.Element {
 
 `Text` and `TextInput` from `@sisig/ui` set `maxFontSizeMultiplier` to `FONT_SCALE_CAP` (1.5) and clamp any larger value a caller passes. Text grows with the OS font size setting up to 1.5x, so layouts keep their shape. App code must use these wrappers, not the React Native components.
 
+Long-form reading content opts into `<Text fontScale="reading">`, which caps at `READING_FONT_SCALE_CAP` (2, so 200%) instead. Only scrolling prose with no fixed layout uses it; `CmsContent` does (added in MORE-06).
+
 ### Light/Dark Theme Switching
 
 `apps/mobile/src/components/AppThemeProvider.tsx` reads `useColorScheme()`, sets the Tamagui theme, and sets the status bar style. It switches while the app runs. There is no in-app override in v1. `app.json` sets `userInterfaceStyle: "automatic"`.
@@ -620,6 +623,58 @@ pnpm -F @sisig/mobile typecheck
 ```
 
 Screens pick up the new colours with no component changes.
+
+---
+
+## MORE-06: CMS Content Renderer
+
+Added in MORE-06. Renders the Markdown bodies of the DATA-10 CMS tables (`pages.body_md`, `legal_documents.body_md`, `faq_items.answer_md`) and caches them for offline reading. Consumers: MORE-04 (FAQ), MORE-05 (static pages), RWD-03 and RWD-05 (terms). The tables and `current_legal_document` come from DATA-10 (see [CMS content](SUPABASE.md#cms-content-data-10)); the tests use fixtures shaped like its rows.
+
+### Pieces
+
+| Piece | Where | What it does |
+|-------|-------|--------------|
+| `parseMarkdown` | `packages/ui/src/cms/markdown.ts` | Zero-dependency parser for a Markdown subset, producing typed blocks and inline nodes. |
+| `classifyLink`, `isAllowedImageSource` | `packages/ui/src/cms/links.ts` | Link allow-list: `sisig://` is internal, `http(s)://` with a host is external, everything else is inert. Images load only over https. |
+| `CmsContent` | `packages/ui/src/cms/CmsContent.tsx` | Renders the blocks with `Text`/`Heading` and semantic colours. Calls `onLinkPress` for actionable links. |
+| `cmsDocumentQueryOptions`, `cmsCollectionQueryOptions` | `packages/api/src/cms.ts` | Query options and zod row parsing for pages (by slug), the legal document in effect (`current_legal_document`) and FAQ items. |
+| `useCmsDocument`, `useCmsCollection` | `apps/mobile/src/cms/useCms.ts` | The app's hooks over those options, with refetch on foreground. |
+| `AppCmsContent` | `apps/mobile/src/cms/AppCmsContent.tsx` | `CmsContent` wired to expo-router (internal links) and expo-web-browser (external links). |
+
+### Why a small parser instead of a Markdown library
+
+The content needs headings, paragraphs, lists, emphasis, links and images. `react-native-markdown-display` (the common React Native choice) is barely maintained, brings `markdown-it` and its dependencies (about 100 KB minified), styles its output outside our tokens, and depends on configuration to keep HTML out. The subset parser is about 700 lines with comments, adds no dependency, has no HTML code path at all, and renders straight through the UI kit. Unsupported syntax (HTML, entities, tables, autolinks, reference links) stays literal text.
+
+Supported: `#` to `######` headings (4 to 6 render as level 3), paragraphs, nested bullet and ordered lists, blockquotes, `---` rules, fenced code (literal text), `**strong**`, `*em*`, `` `code` ``, `[links](url "title")`, `![images](url)`, backslash escapes and hard line breaks.
+
+### Rules
+
+- **No raw HTML.** Nothing is ever rendered as HTML; tags show as the literal characters an editor typed. The DATA-10 check constraints reject HTML too, as defence in depth.
+- **Link allow-list.** Only `sisig://` and `http(s)://` links are pressable (`accessibilityRole="link"`, primary colour, underline). `mailto:`, `tel:`, `javascript:`, `data:`, relative and malformed links, and `http(s)` URLs with user info, render as plain text. Internal links to screens the app does not have also render as plain text.
+- **Internal links** go through `deepLinkToHref` (`apps/mobile/src/cms/cms-links.ts`): the five tabs and `sisig://item/<uuid>`. It is temporary: UXQ-13's `resolveAppRoute` replaces it.
+- **External links** open with `WebBrowser.openBrowserAsync` (SFSafariViewController / Chrome Custom Tabs), so the reader stays in the app.
+- **Images** load only from https URLs, full width with the image's own aspect ratio (16:9 until the image has loaded; the size comes from the load, so it is downloaded once). An image with alt text is announced with it; one without is hidden from screen readers. A failed image is removed. A linked image (`[![alt](src)](href)`) shows its alt text as the link.
+- **Lists.** Ordered numbers are read by screen readers (legal clauses are referred to by number); bullets are decorative and hidden.
+- **Parser cost.** Closing delimiters and brackets are precomputed, and link attempts are capped, so hostile input (thousands of unclosed `*` or `[`) parses in milliseconds rather than seconds. Tests time 60 KB hostile inputs.
+- **Dynamic type.** Every text node uses `fontScale="reading"` (up to 200%) and nothing has a fixed height or line limit, so text wraps instead of clipping. Put `CmsContent` inside a scroll view.
+- **Theme.** Colours come from `useAppColors`, so light and dark mode follow the OS.
+
+### Caching and offline
+
+- Keys: `keys.cms.page(slug, locale)`, `keys.cms.legal(docType, locale)`, `keys.cms.collection('faq', locale)`. `['cms']` is on the persisted allowlist, so content is read from disk offline after the first successful load.
+- `staleTime` 24 hours, `gcTime` 24 hours. `gcTime` must be at least the persister's 24-hour `maxAge`: with the 5-minute default, a page the reader left would be garbage collected and dropped from the disk cache.
+- **Refetch on foreground.** TanStack's `focusManager` is not wired to `AppState` in the app, so the hooks subscribe to `AppState` themselves and refetch when the app becomes active, even within `staleTime` (an editor may have just published). Other queries are unaffected.
+- **Metadata.** `CmsDocument` exposes `version` and `effectiveDate` (legal documents), `updatedAt`, `title` and `heroImagePath` (pages). A document is `null` when nothing is published for that slug or type and locale.
+- **Hooks live in the app.** Like `appConfigQueryOptions`, `@sisig/api` exports query options only, because a hook exported from it would resolve a different React copy (see PLAT-06).
+
+### Limitations and follow-ups
+
+- Offline copies are written while under 24 hours old, and the disk cache expires 24 hours after its last write, so a copy can be up to about 48 hours old when read. They are refetched on foreground and on mount when stale; a failed refetch keeps the cached copy (see PLAT-03, persisted cache). `signOutAndPurge` clears them on logout.
+- `*emphasis*` uses `fontStyle: 'italic'`, but only `Inter_400Regular` and `Inter_600SemiBold` are loaded. Android slants the regular face; iOS may render it upright until an italic face is loaded with the licensed brand fonts. Code has no monospace face either; it is marked by a background.
+- Emphasis follows simpler rules than CommonMark: an opener closes at the first suitable delimiter run after it, so `*a *b* c*` does not nest and `*a**` stays literal. Emphasis closers and code spans are matched over the whole body, so in rare mixes (`*a `b* c`*`) emphasis can end inside a code span, or a link next to one stays plain text. It never makes HTML render or an unsafe link pressable.
+- No locale fallback: a missing `fr-CA` page returns `null`, it does not fall back to `en-CA`.
+- `hero_image_path` is exposed but not rendered: the storage buckets arrive with DATA-11.
+- Follow-ups now that THEME-05, THEME-04 and PLAT-09 are merged: images should move to `AppImage`, and consumer screens should show `Skeleton` while loading and `ErrorState` on failure. Any user-facing strings go through the translation files; this renderer adds none (list bullets and numbers are not translated text).
 
 ---
 

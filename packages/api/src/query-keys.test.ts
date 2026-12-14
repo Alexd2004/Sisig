@@ -6,6 +6,9 @@ describe('shouldPersistQuery', () => {
     ['menu list with filters', keys.menu.list({ category: 'burger' })],
     ['menu item', keys.menu.item('product-1')],
     ['rewards catalogue', keys.loyalty.rewards()],
+    ['CMS page', keys.cms.page('about', 'en-CA')],
+    ['CMS legal document', keys.cms.legal('terms_of_service', 'fr-CA')],
+    ['CMS FAQ collection', keys.cms.collection('faq', 'en-CA')],
   ])('persists the allowlisted %s', (_name, queryKey) => {
     expect(shouldPersistQuery(queryKey)).toBe(true);
   });
@@ -27,7 +30,7 @@ describe('shouldPersistQuery', () => {
     expect(shouldPersistQuery(['loyalty', 'points'])).toBe(false);
   });
 
-  it('allowlists exactly the menu and rewards-catalogue prefixes', () => {
-    expect(persistedQueryKeyPrefixes).toEqual([['menu'], ['loyalty', 'rewards']]);
+  it('allowlists exactly the menu, rewards-catalogue and CMS prefixes', () => {
+    expect(persistedQueryKeyPrefixes).toEqual([['menu'], ['loyalty', 'rewards'], ['cms']]);
   });
 });

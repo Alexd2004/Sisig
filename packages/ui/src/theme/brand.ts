@@ -174,3 +174,10 @@ export const brandFonts = {
  * TextInput. Above this the text stops growing so key layouts keep their shape.
  */
 export const FONT_SCALE_CAP = 1.5;
+
+/**
+ * Font scale cap for long-form reading content (CMS pages, FAQ answers, legal documents),
+ * opted into with `<Text fontScale="reading">`. Scrolling prose has no fixed layout to
+ * protect, so it follows the OS setting up to 200%. Added in MORE-06.
+ */
+export const READING_FONT_SCALE_CAP = 2;

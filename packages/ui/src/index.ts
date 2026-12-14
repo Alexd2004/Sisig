@@ -1,6 +1,6 @@
 // Typography
 export { Text } from './Text';
-export type { TextProps, TextTone, TextVariant } from './Text';
+export type { TextFontScale, TextProps, TextTone, TextVariant } from './Text';
 export { Heading } from './components/Heading';
 export type { HeadingLevel, HeadingProps } from './components/Heading';
 
@@ -48,6 +48,14 @@ export type { SwitchProps } from './forms/Switch';
 export { Checkbox } from './forms/Checkbox';
 export type { CheckboxProps } from './forms/Checkbox';
 
+// CMS content (MORE-06)
+export { CmsContent } from './cms/CmsContent';
+export type { CmsContentProps } from './cms/CmsContent';
+export { classifyLink, isAllowedImageSource } from './cms/links';
+export type { ActionableLink, LinkTarget } from './cms/links';
+export { parseMarkdown } from './cms/markdown';
+export type { MdBlock, MdHeadingLevel, MdInline } from './cms/markdown';
+
 // Overlays (THEME-04)
 export { Sheet } from './overlays/Sheet';
 export type { SheetProps } from './overlays/Sheet';
@@ -84,7 +92,14 @@ export type { HapticEvent } from './haptics/hapticEvents';
 // Theme
 export { useAppColors, useThemedStyles } from './theme/hooks';
 export type { AppColors } from './theme/hooks';
-export { brandColors, brandFonts, darkTheme, FONT_SCALE_CAP, lightTheme } from './theme/brand';
+export {
+  brandColors,
+  brandFonts,
+  darkTheme,
+  FONT_SCALE_CAP,
+  lightTheme,
+  READING_FONT_SCALE_CAP,
+} from './theme/brand';
 export { tamaguiConfig } from './tamagui.config';
 export { TamaguiProvider, Theme } from '@tamagui/core';
 

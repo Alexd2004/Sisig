@@ -54,6 +54,27 @@ export type {
   ConfigIssue,
   ConfigReporter,
 } from './remote-config';
+export {
+  CMS_GC_TIME,
+  CMS_LOCALES,
+  CMS_STALE_TIME,
+  LEGAL_DOC_TYPES,
+  cmsCollectionQueryOptions,
+  cmsDocumentQueryKey,
+  cmsDocumentQueryOptions,
+  parseFaqRows,
+  parseLegalRow,
+  parsePageRow,
+} from './cms';
+export type {
+  CmsCollectionItems,
+  CmsCollectionRef,
+  CmsDocument,
+  CmsDocumentRef,
+  CmsFaqItem,
+  CmsLocale,
+  LegalDocType,
+} from './cms';
 export { useCreateOrder, useRedeemPoints, optimisticUpdate } from './mutations';
 export type { OptimisticUpdateConfig } from './mutations';
 export type { Database } from './database.types';
