@@ -100,7 +100,8 @@ apps/mobile/
 │   └── ai-*.tsx                # ai-chat, ai-journal, ai-summarizer, ai-translator (UI only)
 ├── src/
 │   ├── components/             # AppThemeProvider, SignInRequired, PlaceholderScreen,
-│   │                           # ForcedUpdateScreen, UpdateBanner, AnnouncementBanner, OrderingPausedCard
+│   │                           # ForcedUpdateScreen, UpdateBanner, AnnouncementBanner, OrderingPausedCard,
+│   │                           # Wordmark (logo wordmark for light/dark, DSGN-07)
 │   ├── config/                 # Remote config (PLAT-06): provider, useFeature, update gate, caches, reporter
 │   ├── hooks/                  # useAI, useImageAnalysis (not used by any screen)
 │   ├── i18n/                   # App locale selection (PLAT-09); raw-JSX-string lint test
@@ -108,8 +109,10 @@ apps/mobile/
 │   ├── navigation/             # auth-gate, pop-to-root, stack-options
 │   ├── session/                # SessionProvider, useSession, Supabase session source
 │   ├── types/process-env.d.ts  # The EXPO_PUBLIC_* variables app code may read
+│   ├── app-config.test.ts      # app.json brand colours, asset paths and icon sizes (DSGN-07)
 │   └── no-raw-colors.test.ts   # Fails on hex colours in app/ or src/
-├── assets/                     # Placeholder icon, adaptive icon, splash, favicon
+├── assets/                     # Icons, splash, favicon and brand/ logo files from the client
+│                               # artwork (added in DSGN-07, see docs/BRAND-ASSETS.md)
 ├── app.json                    # Expo config: plugins, scheme "sisig", package ids
 ├── babel.config.js             # babel-preset-expo
 ├── jest.config.js              # jest-expo preset
@@ -243,6 +246,8 @@ Use `run doctor`: plain `pnpm doctor` runs pnpm's own checker.
 | Localisation | `expo-localization` (device language, PLAT-09); i18next comes through `@sisig/i18n` |
 | UI | `expo-font`, `@expo-google-fonts/inter`, `@expo/vector-icons`, `expo-splash-screen`, `expo-status-bar`; `react-native-svg` and `expo-image` (added in THEME-05, native peers of the `@sisig/ui` icons and `AppImage`) |
 | Tests | `jest`, `jest-expo`, `@testing-library/react-native` |
+
+`@react-native/assets-registry` (pinned to the version `react-native` 0.74.5 uses) is a direct dependency so Metro can bundle image imports such as the brand wordmark. pnpm does not hoist it, and without it `expo export` fails with "Unable to resolve module @react-native/assets-registry/registry". Added in DSGN-07.
 
 `@sentry/react-native`, `sentry-expo`, `lottie-react-native`, `react-native-gesture-handler` and `expo-device` are declared in `package.json` but not imported anywhere yet.
 

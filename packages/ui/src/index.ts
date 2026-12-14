@@ -93,6 +93,7 @@ export type { HapticEvent } from './haptics/hapticEvents';
 export { useAppColors, useThemedStyles } from './theme/hooks';
 export type { AppColors } from './theme/hooks';
 export {
+  brandColors,
   brandFonts,
   darkTheme,
   FONT_SCALE_CAP,
