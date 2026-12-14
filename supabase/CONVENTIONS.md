@@ -236,6 +236,12 @@ No `pg_cron` job exists yet. These rules apply to the first one.
   the app packages is not picked up:
   `deno test --allow-all --no-config supabase/functions`, then
   `deno fmt --check --no-config` and `deno lint --no-config`.
+- Integration tests (added in QA-01) are named `integration_test.ts` in the
+  function's folder and call the handler against the local Supabase stack. Each
+  test sets `ignore` unless `SISIG_SUPABASE_INTEGRATION=1`, refuses any URL that
+  is not `127.0.0.1` or `localhost`, creates its own uniquely named users and
+  deletes them. CI runs them in the `database` job. Example and commands:
+  `supabase/functions/whoami/integration_test.ts`, [docs/TESTING.md](../docs/TESTING.md#edge-functions).
 
 ## Database tests
 

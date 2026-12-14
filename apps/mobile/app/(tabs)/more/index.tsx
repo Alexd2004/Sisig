@@ -104,7 +104,7 @@ export default function MoreScreen(): JSX.Element {
   };
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={styles.container} testID="more-screen">
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>{t('more.title')}</Text>
       </View>

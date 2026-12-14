@@ -37,7 +37,7 @@ An issue is done only when all of these are true. The second column says how eac
 | Item | How it is checked |
 |---|---|
 | **Code reviewed (1 approver)** | One approval from another developer on the PR, then squash merge (see [CONTRIBUTING.md](../CONTRIBUTING.md#workflow)). |
-| **Unit/RLS tests added** | Jest tests for app and package code, run by `pnpm test`. pgTAP tests in `supabase/tests/database/` for migrations and RLS policies, run by `pnpm db:test`. CI runs both. |
+| **Unit/RLS tests added** | Jest tests for app and package code, run by `pnpm test`. pgTAP tests in `supabase/tests/database/` for migrations and RLS policies, run by `pnpm db:test`. CI runs both. What each layer tests, where tests go and the coverage expectations are in [TESTING.md](./TESTING.md) (link added in QA-01). |
 | **AC verified on staging by someone other than the author** | There is no staging environment yet ([ARCHITECTURE.md](./ARCHITECTURE.md#environment-management); DEVOPS-01 plans one). Until it exists, a developer other than the author checks each acceptance criterion on a dev client build against the hosted Supabase dev project (or the local stack for database-only work), and says so in the PR or the Jira issue. |
 | **a11y basics** | The accessibility checklist in the PR template is complete. |
 | **Data inventory updated for any new data field (LEGAL-04)** | The privacy inventory check in the PR template is complete. The LEGAL-04 data inventory does not exist yet; until it does, list every new personal data field in the PR's Notes so it can be added later. |

@@ -1,0 +1,29 @@
+# Added in QA-01. Sample Maestro flow: a guest cold-starts the app, lands on
+# Home, switches to the More tab and back. It runs unchanged on the Android
+# emulator and the iOS simulator (.github/workflows/e2e.yml).
+#
+# The CI build points at a Supabase URL that refuses connections, so this flow
+# only asserts UI that renders without backend data. Anchor on testIDs and the
+# tab accessibility labels, not on copy, which changes with i18n (PLAT-09).
+# Conventions and how to run it locally: docs/TESTING.md.
+appId: com.sisig.mobile
+name: Guest can open Home and switch tabs
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+# Release cold starts on CI emulators are slow; the splash waits for fonts.
+- extendedWaitUntil:
+    visible:
+      id: home-screen
+    timeout: 60000
+- assertVisible: Home tab
+- tapOn: More tab
+- extendedWaitUntil:
+    visible:
+      id: more-screen
+    timeout: 10000
+- tapOn: Home tab
+- assertVisible:
+    id: home-screen

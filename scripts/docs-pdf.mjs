@@ -36,6 +36,7 @@ const HANDBOOK = [
   'supabase/README.md',
   'supabase/CONVENTIONS.md',
   'docs/DEVOPS-02-CI.md',
+  'docs/TESTING.md',
   'CONTRIBUTING.md',
   'apps/mobile/README.md',
   'packages/claude/README.md',
