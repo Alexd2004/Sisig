@@ -1,3 +1,4 @@
+import { useTranslation } from '@sisig/i18n';
 import { Image, StyleSheet, useColorScheme } from 'react-native';
 // Client logo wordmark (DSGN-07). The light-background file has a black tagline and the
 // dark-background file a white one. See docs/BRAND-ASSETS.md.
@@ -21,6 +22,7 @@ interface WordmarkProps {
 export function Wordmark({ width = 240, decorative = false }: WordmarkProps): JSX.Element {
   // Same source as AppThemeProvider: the theme follows the OS (no in-app override in v1).
   const scheme = useColorScheme();
+  const { t } = useTranslation();
 
   return (
     <Image
@@ -30,7 +32,7 @@ export function Wordmark({ width = 240, decorative = false }: WordmarkProps): JS
       resizeMode="contain"
       accessible={!decorative}
       accessibilityRole={decorative ? undefined : 'image'}
-      accessibilityLabel={decorative ? undefined : 'Sisig Eh!'}
+      accessibilityLabel={decorative ? undefined : t('brand.wordmarkA11y')}
       importantForAccessibility={decorative ? 'no-hide-descendants' : 'auto'}
       accessibilityElementsHidden={decorative}
     />
