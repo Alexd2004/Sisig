@@ -636,6 +636,11 @@ isOneToOne: false
 "next_open_at":
 { Args: { "p_at"?: string }; Returns: string
                            },
+"orphaned_storage_objects":
+{ Args: { "p_older_than"?: string }; Returns: {
+              "bucket_id": string,"last_written_at": string,"name": string,"size_bytes": number
+            }[]
+                           },
 "raise_sample_error":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },

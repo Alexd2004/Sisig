@@ -21,6 +21,50 @@ query keys and the error codes. Database rules are in
   app's own `useQuery` / `useInfiniteQuery`.
 - Errors: `normalizeError`, `normalizeErrorAsync`, `AppError`, `DomainError`,
   `isDomainError`, `DOMAIN_ERRORS` and `isRetryableError`.
+- Images (added in DATA-11): `uploadImage`, `imageUrls`, `createCanvasImageProcessor`,
+  `buildImagePath`, `thumbnailPathFor`, `normalizeStorageError` and the bucket constants.
+  See "Uploading images" below.
+
+## Uploading images
+
+Added in DATA-11. Admin screens (CMS-01, CMS-04) upload menu and content images with
+`uploadImage()`. It resizes to at most 1200 px, encodes WebP when the platform can (JPEG, or
+PNG for a PNG source, otherwise), names the file after the SHA-256 of its bytes, uploads a
+400 px `.thumb` copy next to it with a one-year cache and returns the path to store:
+
+```ts
+import { createCanvasImageProcessor, imageUrls, uploadImage } from '@sisig/api';
+
+const image = await uploadImage({
+  client,
+  target: { bucket: 'menu-images', folder: 'items', entityId: item.id },
+  source: file, // a File from <input type="file">
+  processor: createCanvasImageProcessor(),
+});
+await client.from('menu_items').update({ image_path: image.imagePath }).eq('id', item.id);
+
+// Anywhere the image is shown:
+const urls = imageUrls(client, item.image_path); // { url, thumbnailUrl } or null
+```
+
+- Store `imagePath` (for example `menu-images/items/<id>/<hash>.webp`) and never a full URL.
+- Lists use `thumbnailUrl` (400 px), detail screens `url`. Supabase image transformations
+  are a paid-plan feature and are not used.
+- To replace an image, upload the new one and save the new path. The new URL means no
+  cache serves the old file. The old object is left for the DATA-15 cleanup.
+- Errors are `AppError`s: `IMAGE_TOO_LARGE` (over 2 MB), `IMAGE_TYPE_NOT_ALLOWED`,
+  `PERMISSION_DENIED` (not an admin or owner), `SESSION_EXPIRED`, `INVALID_IMAGE_TARGET`,
+  `IMAGE_UNREADABLE`, `IMAGE_ENCODING_FAILED`, `UNSUPPORTED_PLATFORM`, `SERVER_ERROR` and
+  `NETWORK_ERROR`; `thumbnailPathFor()` throws `INVALID_IMAGE_PATH`. They are client and
+  transport codes, not `DOMAIN_ERRORS`. `imageUrls()` never throws: it returns null for a
+  value that is not a stored image path.
+- `createCanvasImageProcessor()` is for browsers. Where the browser cannot encode WebP, a
+  PNG source stays PNG (transparency kept) and anything else becomes JPEG (transparency
+  lost). React Native has no canvas and Hermes has no `crypto.subtle`, so a native caller
+  passes its own `processor` (for example around `expo-image-manipulator`) and `hash` (for
+  example `expo-crypto`, which must return the SHA-256 hex of the bytes).
+- Buckets, policies and the path convention are described in
+  [docs/SUPABASE.md](../../docs/SUPABASE.md#storage-public-images).
 
 ## Scripts
 

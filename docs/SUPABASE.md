@@ -32,6 +32,7 @@ PR description is gone from `main`, so it belongs here or in the migration itsel
 - [Remote config: `app_config`](#remote-config-app_config)
 - [CMS content (DATA-10)](#cms-content-data-10)
 - [Store settings, hours and favourites](#store-settings-hours-and-favourites)
+- [Storage: public images](#storage-public-images)
 - [Rules for the LOY tickets](#rules-for-the-loy-tickets)
 - [Migration lifecycle](#migration-lifecycle)
 - [Working with the hosted dev project](#working-with-the-hosted-dev-project)
@@ -52,7 +53,8 @@ Supabase is a hosted Postgres database with services around it. Sisig uses these
 | **PostgREST** (at `/rest/v1`) | Turns the `public` schema into a REST API. supabase-js `from('table')` and `rpc('function')` call it. | `@sisig/api` has `useMenu`, `useProduct`, `useMenuCategories` (products), `useCreateOrder` (orders) and the points summary and history queries (LOY-02). No screen calls them yet. The app reads `app_config` on launch and foreground (PLAT-06). |
 | **Edge Functions** (Deno, at `/functions/v1`) | Server-side code that needs a trusted runtime | One sample function, `whoami`. Not deployed anywhere. |
 | **Realtime** | Live points balance (added in LOY-02) | `point_balances` is in the `supabase_realtime` publication; `subscribePointBalance` in `@sisig/api` listens to the member's own row. No screen mounts it yet (HOME-01). CI starts the stack without Realtime. |
-| **Storage, GraphQL** | Nothing yet | Enabled by `supabase/config.toml` but unused. No storage bucket exists. |
+| **Storage** (at `/storage/v1`) | Public menu and content images (added in DATA-11) | Two public buckets, `menu-images` and `content-images`, created by a migration; only admins and owners write. `uploadImage()` in `@sisig/api` uploads. See [Storage: public images](#storage-public-images). |
+| **GraphQL** | Nothing yet | Enabled by `supabase/config.toml` but unused. |
 | **Studio and the dashboard** | Browsing data and settings | Local Studio at `http://127.0.0.1:54323`; the Supabase dashboard for the hosted project. |
 
 All client access goes through `createSupabaseClient` in `packages/api/src/client.ts`. The
@@ -428,6 +430,7 @@ of once per row. The newer policies do this.
 | `public.get_my_points_summary()` | invoker | `authenticated` | The caller's balance, next reward, eligible rewards and expiring points (added in LOY-02) |
 | `public.list_my_points_history(p_cursor_created_at, p_cursor_id, p_limit)` | definer, filtered to `auth.uid()` | `authenticated` | The caller's points history, keyset-paginated (added in LOY-02) |
 | `private.post_points(...)` | definer | no API role (owner and other definer functions only) | The only write path to `points_ledger` and `point_balances` (added in LOY-01) |
+| `public.orphaned_storage_objects(p_older_than)` | definer | `service_role` only | Unreferenced public images, for the DATA-15 cleanup (added in DATA-11) |
 | `public.handle_new_user()`, `public.sync_profile_email()` | definer | triggers on `auth.users` | Sign-up and email sync |
 | `private.custom_access_token_hook(event)` | definer | `supabase_auth_admin` | Add `app_role` to tokens |
 | `private.enforce_points_ledger_append_only()` | invoker | trigger on `points_ledger` | Block updates and deletes |
@@ -1191,6 +1194,145 @@ values ((select location_id from public.store_settings), '2027-12-25', 'Christma
 - `public.list_favourites()` returns the caller's `menu_item_id` and `created_at`, newest
   first, without archived items and without items in hidden or archived categories.
   Sold-out items stay in the list. Read the item details from `menu_public`.
+## Storage: public images
+
+Added in DATA-11. Menu items, categories, rewards and CMS content show images that anyone
+may see. They live in two public buckets. Private receipt images are a separate private
+bucket (DATA-07).
+
+| Bucket | Folders | Used by |
+| --- | --- | --- |
+| `menu-images` | `items/<item_id>/`, `categories/<category_id>/` | `menu_items.image_path`, `menu_categories.image_path` |
+| `content-images` | `rewards/<reward_id>/`, `banners/<banner_id>/`, `pages/<page_id or slug>/` | `rewards.image_path`; `home_banners.image_path` and `pages.hero_image_path` from DATA-10 |
+
+### Buckets and limits
+
+- Created by `20261212223438_create_public_image_buckets.sql`, not by
+  `[storage.buckets.*]` in `supabase/config.toml`. The CLI creates config.toml buckets only on
+  the local stack (through storage-api at `supabase start` or `db reset`), so they would never
+  reach the hosted projects. The migration creates the same buckets everywhere it runs.
+- Each bucket allows at most **2 MB** per object (`file_size_limit = 2097152`) and only
+  **`image/jpeg`, `image/png` and `image/webp`** (`allowed_mime_types`). storage-api enforces
+  both on every upload, whoever sends it. It answers HTTP 400 with the real status in the
+  body: `statusCode "413"` (`Payload too large`) or `"415"` (`invalid_mime_type`).
+  `uploadImage()` maps these to `IMAGE_TOO_LARGE` and `IMAGE_TYPE_NOT_ALLOWED`.
+- Checked against the local storage-api: a 3 MB upload got 413, an `image/gif` upload got
+  415, and member, `anon` and wrong-path uploads got 403.
+
+### Who can read and write
+
+| Policy on `storage.objects` | Command | Rule |
+| --- | --- | --- |
+| `Public images: admins can view` | SELECT, `to authenticated` | Either bucket, and `(select public.is_admin())` |
+| `Public images: admins can upload` | INSERT, `to authenticated` | `is_admin()` and the name matches the path convention for that bucket |
+| `Public images: admins can update` | UPDATE, `to authenticated` | Either bucket and `is_admin()`; the new name must still match the convention |
+| `Public images: admins can delete` | DELETE, `to authenticated` | Either bucket and `is_admin()` |
+
+- **Reading needs no policy.** A public bucket serves `/storage/v1/object/public/<bucket>/<name>`
+  to anyone, without a token and without RLS. There is deliberately no SELECT policy for
+  `anon` or members, because it would only let them list every object name. storage-api
+  reads the row when an admin deletes or replaces an object, so admins have one.
+- **Writing is admins and owners only.** `is_admin()` reads the `app_role` claim, as the
+  `app_config` write policies do. A demoted admin keeps write access until the token
+  expires. Members, staff and `anon` have no write policy, so RLS refuses them (403 from
+  storage-api).
+- **Policy names start with `Public images:`** so they stay unique on `storage.objects`, which
+  other buckets (DATA-07) will share. `supabase/tests/database/18_image_storage.sql`
+  checks them with `policy_cmd_is` and `policy_roles_are`, not `policies_are`, for the same
+  reason.
+
+### Path convention and caching
+
+```
+<bucket>/<folder>/<entity id>/<sha256 of the encoded bytes>.<webp|jpg|png>        full image, at most 1200 px
+<bucket>/<folder>/<entity id>/<sha256 of the encoded bytes>.thumb.<webp|jpg|png>  list thumbnail, at most 400 px
+```
+
+- Rows store the **bucket-qualified path** in their image column, for example
+  `menu-images/items/0b9c...ab/3f1e...9c.webp`. They never store a full URL, because the URL
+  depends on the environment. `imageUrls(client, imagePath)` in `@sisig/api` builds the public
+  URLs.
+- The entity id is the row's id (a lowercase UUID) or a lowercase slug. A CMS form that
+  creates a row generates its id (`crypto.randomUUID()`) before uploading.
+- The upload and update policies enforce the folder list, the 64-character lowercase hex name
+  and the extension. `packages/api/src/images/image-paths.ts` repeats the same rules. If you
+  change one, change the other.
+- **A name only ever holds one image.** The name is the hash of the bytes, and
+  `uploadImage()` uploads with `Cache-Control: max-age=31536000` (one year). To replace an
+  image, upload the new file and save the new path on the row. The new bytes get a new URL,
+  so neither a device cache nor the CDN can serve the old file in its place.
+- `uploadImage()` uploads with `upsert: true`. Writing a full image's name again writes the
+  same bytes. Its `.thumb` is encoded from the same pixels, so at most the thumbnail's
+  encoding changes. The upsert refreshes the object's `updated_at`, which restarts the
+  orphan grace period when an admin re-picks an image that had become unreferenced. A
+  custom `hash` passed to `uploadImage()` must be a real SHA-256 of the bytes.
+- It uploads the thumbnail first, then the full image. If the full image fails, no row points
+  at it and the thumbnail is left for the cleanup.
+
+### Thumbnails: pre-generated 400 px variant (decision)
+
+Supabase image transformations (the `/render/image/` endpoint) need a paid plan. Sisig does
+not depend on them. `uploadImage()` instead encodes a second copy at most 400 px on its
+longest side, stored next to the image as `<hash>.thumb.<ext>`.
+
+- **Lists** use `imageUrls(client, row.image_path)?.thumbnailUrl`, and detail screens use
+  `.url`.
+- **Size.** THEME-05's list thumbnail is 72 pt, which is up to 216 px on a 3x phone, so
+  400 px is sharp on every phone. A 400 px WebP is typically 15 to 40 KB, well under the
+  150 KB budget per list image.
+- **Transforms stay off.** With THEME-05's `AppImage` (PR #29), pass the thumbnail URL as the
+  URI and leave `storageTransforms` off. If the project later moves to a plan with
+  transformations, turning it on is optional. The `.thumb` files can then be dropped in a
+  follow-up.
+- **Menu list (not built yet).** The menu list screen will pass the thumbnail URL to
+  `AppImage`. `menu_public` already returns `image_path` for items and categories. Until
+  that screen exists, the thumbnail rendering part of DATA-11 AC4 cannot be shown in the
+  app.
+
+### Orphaned objects: `orphaned_storage_objects()`
+
+Replacing or clearing an image leaves the old object in the bucket.
+`public.orphaned_storage_objects(p_older_than interval default '24 hours')` lists them for
+the DATA-15 cleanup job:
+
+- **What it returns:** `bucket_id`, `name`, `size_bytes` and `last_written_at`
+  (`greatest(created_at, updated_at)`) of every object in the two buckets that no image
+  column references.
+- **What counts as referenced:**
+  - Archived, inactive and sold-out rows still count, because they can be restored.
+  - The `.thumb` variant of a referenced image counts too.
+- **What it checks:**
+  - It checks `menu_items.image_path`, `menu_categories.image_path` and
+    `rewards.image_path`.
+  - `products.image_url` is a legacy full URL and is ignored.
+  - **DATA-10 (PR #28)** adds `pages.hero_image_path` and `home_banners.image_path`.
+    Whichever of DATA-10 and DATA-11 merges second adds a migration that re-creates the
+    function with those columns.
+  - The drift test in `18_image_storage.sql` fails while any `public` `*image_path` column
+    is not read by the function (it looks for `select <column> from public.<table>` in the
+    function body). If DATA-10 merges after this, its CI fails until it adds the migration.
+    If this merges after DATA-10, this PR adds it.
+- **Grace period:** an object written (`greatest(created_at, updated_at)`) less than
+  `p_older_than` ago is not reported, because the admin may not have saved the row yet.
+  DATA-15 should check that an object is still returned by the function right before it
+  removes it.
+- **Exact match:** a path is referenced only if the column holds exactly
+  `<bucket>/<name>`. A value in any other form (a full URL, a leading `/`) does not protect
+  the object, and nothing in the database checks the format yet. Write image columns only
+  from `uploadImage()`'s `imagePath`.
+- **Who can run it:** it is `SECURITY DEFINER`, so RLS cannot hide a referencing row.
+  Only `service_role` may execute it.
+- **How to delete:** DATA-15 deletes the objects through the Storage API (`remove()`), not
+  with SQL. A SQL delete would leave the file in the backing store, and storage blocks it
+  anyway (`storage.protect_delete`).
+
+### Risks
+
+- **Hosted rollout:** the migrations insert into `storage.buckets` and create policies on
+  `storage.objects`, as `postgres`. That is the documented pattern, but run
+  `supabase db push --dry-run` against hosted dev first.
+- **Local stack:** a local stack started with `-x storage-api` still has the storage tables,
+  so the pgTAP tests run, but uploads need storage-api. CI starts it.
 
 ## Rules for the LOY tickets
 
@@ -1548,6 +1690,7 @@ and run in file-name order.
 | `16_cms_content.sql` | DATA-10: the PLACEHOLDER seed; columns, enum, RLS, policy sets and grants of the six CMS tables; Markdown-only, locale, slug, window and deep-link checks; `anon`, member and admin visibility of drafts, scheduled and expired rows; admin-only writes; published legal documents immutable for admins and `postgres`; publishing refuses a past `effective_at` and re-checks `user_roles`; `javascript:` Markdown links rejected; `current_legal_document` switching at `effective_at`; own-row acceptances, server `accepted_at`, the missing-acceptance list (locale fallback, role re-check); acceptances deleted with the member; weighted `random_active_verse` |
 | `13_store_settings.sql` | Added in DATA-09. Singleton (`id` check, primary key, no insert or delete for admins); constraints on settings, closures and `locations.hours`; `anon` reads only the `store_public` fields; customer and admin writes; `is_store_open` for normal hours, overnight ranges, closures and both 2027 DST change dates; `next_open_at` |
 | `13_favourites.sql` | Added in DATA-09. Structure, grants and policies; `anon` refused; own rows only; a repeated add with `on conflict do nothing` leaves one row; `list_favourites` drops archived items and hidden categories (also for staff); deleting a member deletes their favourites |
+| `18_image_storage.sql` | DATA-11: both image buckets are public with the 2 MB and jpeg/png/webp limits; the four `storage.objects` policies; `anon`, members and staff cannot upload, change, delete or list; admins and owners upload, replace and delete within the path convention, and nothing else (wrong folder, non-hash name, other extension, other bucket, rename); `orphaned_storage_objects` grants, grace period (including re-uploads), thumbnails and archived rows; drift guard: the function reads every `public` `*image_path` column |
 
 How the tests work:
 
