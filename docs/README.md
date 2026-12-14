@@ -10,6 +10,7 @@ This is the index of the developer docs for the Sisig Eh! rewards app monorepo. 
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Branch names, commit messages, the PR process, required checks, database changes, data layer rules, releases | Everyone who opens a pull request |
 | [docs/LOCAL-DEVELOPMENT.md](./LOCAL-DEVELOPMENT.md) | Mac setup from a clean clone: JDK 17, Android SDK, emulator, dev client, hosted Supabase; the daily routine; troubleshooting | New developers; anyone running the app |
 | [docs/ARCHITECTURE.md](./ARCHITECTURE.md) | System design: database, navigation, theme and data layer, and the decisions behind them | Developers changing how parts fit together; reviewers |
+| [docs/HAPTICS.md](./HAPTICS.md) | Haptic conventions: which interaction plays which feedback, the `useHaptics().play()` wrapper, OS settings and the Android gap (added in UXQ-08) | Mobile developers adding interactions |
 | [docs/SUPABASE.md](./SUPABASE.md) | The hosted Supabase dev project: CLI login and link, applying migrations with `supabase db push`, destructive migrations | Anyone who changes the database or applies migrations |
 | [docs/PROCESS.md](./PROCESS.md) | Team roles, Definition of Ready, Definition of Done, the change-request process and scope baseline (added in PM-03) | Everyone; the sprint facilitator |
 | [docs/CHANGE-REQUEST-TEMPLATE.md](./CHANGE-REQUEST-TEMPLATE.md) | The form for a client change request: request, impact estimate, written approval (added in PM-03) | The sprint facilitator; the client approver |
@@ -18,9 +19,11 @@ This is the index of the developer docs for the Sisig Eh! rewards app monorepo. 
 | [docs/runbooks/remote-config.md](./runbooks/remote-config.md) | Runbook: switch off ordering or receipt scanning, force or recommend an app update, show an announcement, with the SQL for each | Whoever handles a POS outage, a critical bug or a release |
 | [docs/DEVOPS-02-CI.md](./DEVOPS-02-CI.md) | The GitHub Actions workflows: triggers, jobs, steps, caches, branch protection, CI failures | Anyone whose PR fails CI; repo admins |
 | [docs/DEPENDENCY-UPDATES.md](./DEPENDENCY-UPDATES.md) | Renovate update groups and automerge, weekly Dependabot alert triage, the Expo SDK upgrade policy and the Apple/Google store deadline calendar (added in DEVOPS-08) | Anyone merging dependency PRs or planning an SDK upgrade or store submission |
+| [docs/licences.md](./licences.md) | Source and licence of every icon set, icon and illustration in the apps (added in THEME-05) | Anyone adding icons, illustrations or images; release and legal review |
 | [supabase/README.md](../supabase/README.md) | The local Supabase stack: `db:*` commands, folder layout, schema, migrations, generated types, tests, Edge Functions | Developers working on the database |
 | [supabase/CONVENTIONS.md](../supabase/CONVENTIONS.md) | Rules for migrations, naming, schemas, policies, `SECURITY DEFINER` functions, Edge Functions and database tests | Database authors and reviewers |
 | [apps/mobile/README.md](../apps/mobile/README.md) | The Expo mobile app: folder structure, routing, scripts, tests | Mobile developers |
+| [packages/i18n/README.md](../packages/i18n/README.md) | The `@sisig/i18n` package (added in PLAT-09): translations, formatters, pseudo-locale, Hermes Intl caveats, how to add a language | Everyone writing user-facing text |
 | [packages/claude/README.md](../packages/claude/README.md) | The `@sisig/claude` package: setup, API reference, usage | Developers using the Claude integration |
 | [CLAUDE_SKILLS.md](../CLAUDE_SKILLS.md) | The Claude-powered features in the app and packages | Developers working on AI features |
 

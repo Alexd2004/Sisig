@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { useTranslation } from '@sisig/i18n';
 import { Text, useThemedStyles, type AppColors } from '@sisig/ui';
 
 interface OrderingPausedCardProps {
@@ -29,11 +30,12 @@ const createStyles = (c: AppColors) =>
 
 /** Shown instead of the ordering UI while the ordering kill switch is off (PLAT-06). */
 export function OrderingPausedCard({ message }: OrderingPausedCardProps): JSX.Element {
+  const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Ordering is paused</Text>
+      <Text style={styles.title}>{t('featurePaused.orderingTitle')}</Text>
       <Text style={styles.message}>{message}</Text>
     </View>
   );

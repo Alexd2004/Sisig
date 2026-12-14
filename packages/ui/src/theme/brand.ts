@@ -31,6 +31,9 @@ export const SEMANTIC_TOKENS = [
   'dangerForeground',
   'bubble',
   'bubbleForeground',
+  // Added in THEME-04: translucent backdrop behind Sheet and Dialog. Decorative,
+  // never under text, so it has no contrast pair.
+  'scrim',
 ] as const;
 
 export type SemanticToken = (typeof SEMANTIC_TOKENS)[number];
@@ -73,6 +76,10 @@ export const palette = {
 
   red700: '#B91C1C',
   red400: '#F87171',
+
+  // Translucent black (8-digit hex: RRGGBBAA) for overlay backdrops.
+  scrimLight: '#0A0A0A66',
+  scrimDark: '#000000A3',
 } as const;
 
 export const lightTheme: SemanticTheme = {
@@ -96,6 +103,7 @@ export const lightTheme: SemanticTheme = {
   dangerForeground: palette.white,
   bubble: palette.gray300,
   bubbleForeground: palette.gray800,
+  scrim: palette.scrimLight,
 };
 
 export const darkTheme: SemanticTheme = {
@@ -119,6 +127,7 @@ export const darkTheme: SemanticTheme = {
   dangerForeground: palette.black,
   bubble: palette.ink850,
   bubbleForeground: palette.paper100,
+  scrim: palette.scrimDark,
 };
 
 /**

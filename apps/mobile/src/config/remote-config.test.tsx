@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ConfigIssue, Database } from '@sisig/api';
+import { i18n } from '@sisig/i18n';
 import { TamaguiProvider, Theme, tamaguiConfig } from '@sisig/ui';
 import OrderScreen from '../../app/(tabs)/order/index';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
@@ -13,7 +14,7 @@ import type { AppStateSource } from '../lib/session-lifecycle';
 import type { UpdateBannerStore } from './banner-throttle';
 import type { ConfigCache } from './config-cache';
 import { RemoteConfigProvider, useRemoteConfig } from './remote-config';
-import { DEFAULT_ORDERING_PAUSED_MESSAGE, useFeature } from './useFeature';
+import { useFeature } from './useFeature';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
@@ -283,7 +284,9 @@ describe('Order tab kill switch', () => {
       children: <OrderScreen />,
     });
 
-    await waitFor(() => expect(screen.getByText(DEFAULT_ORDERING_PAUSED_MESSAGE)).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText(i18n.t('shell:featurePaused.ordering'))).toBeTruthy()
+    );
   });
 
   it('shows ordering when it is on', async () => {

@@ -4,5 +4,7 @@ declare const process: {
   env: {
     readonly EXPO_PUBLIC_SUPABASE_URL?: string;
     readonly EXPO_PUBLIC_SUPABASE_ANON_KEY?: string;
+    /** Dev builds only: force the app locale, for example en-XA (pseudo) or any shipped locale (PLAT-09). */
+    readonly EXPO_PUBLIC_LOCALE?: string;
   };
 };

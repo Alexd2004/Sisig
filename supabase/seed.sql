@@ -18,6 +18,12 @@ insert into public.locations (id, name, address, latitude, longitude, timezone, 
   ('10ca7100-0000-4000-8000-000000000001', 'PLACEHOLDER Sisig Edmonton', 'PLACEHOLDER address, Edmonton, AB', 53.546100, -113.493800, 'America/Edmonton', '{}', false)
 on conflict do nothing;
 
+-- Store settings (DATA-09): point the singleton (created by its migration) at the PLACEHOLDER
+-- store. Safe to run again. The store has no hours ('{}'), so is_store_open is false locally.
+update public.store_settings
+set location_id = '10ca7100-0000-4000-8000-000000000001'
+where id = 1 and location_id is null;
+
 -- Menu (DATA-03): a small PLACEHOLDER chain-wide menu for local development and CI only.
 -- Names, prices and tags are not real; the real menu comes from the client (CMS-01).
 -- Every id starts with 3e000000- and every name with PLACEHOLDER. One shared modifier

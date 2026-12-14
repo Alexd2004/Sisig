@@ -1,0 +1,15 @@
+{
+  "points": {
+    "short_one": "{{value}} pt",
+    "short_other": "{{value}} pts",
+    "spoken_one": "{{value}} point",
+    "spoken_other": "{{value}} points"
+  },
+  "price": {
+    "was": "Was {{price}}"
+  },
+  "form": {
+    "required": "{{label}} (required)",
+    "withError": "{{label}}. Error: {{error}}"
+  }
+}

@@ -141,6 +141,8 @@ These five CI jobs run on every PR into `main` and must all pass before merge:
 
 Branch protection does not enforce them yet (see Branch Protection), so check the PR's status before you merge. Details: [docs/DEVOPS-02-CI.md](docs/DEVOPS-02-CI.md).
 
+User-facing text goes through the translation files and `t()` from `@sisig/i18n`, and prices, points and dates through its formatters; lint fails on raw JSX strings in `apps/mobile` (PLAT-09, see [packages/i18n/README.md](packages/i18n/README.md)).
+
 `pnpm format:check` is not one of the checks (see [docs/DEVOPS-02-CI.md](docs/DEVOPS-02-CI.md#known-gaps)). It passes, so run `pnpm format` before you push to keep it that way.
 
 ### Running Locally

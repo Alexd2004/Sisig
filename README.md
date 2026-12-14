@@ -66,7 +66,7 @@ Sisig/
 │   └── admin/           # Placeholder scripts only; framework chosen in ADM-01
 ├── packages/
 │   ├── api/             # @sisig/api: Supabase client, query keys and hooks, generated database types
-│   ├── ui/              # @sisig/ui: Tamagui theme, brand tokens, Button, Text, TextInput
+│   ├── ui/              # @sisig/ui: Tamagui theme, brand tokens, UI kit, overlays and feedback states
 │   ├── claude/          # @sisig/claude: Claude API client and helpers
 │   └── config/          # @sisig/config: shared ESLint, Prettier and TypeScript config
 ├── supabase/            # config.toml, migrations/, tests/database/ (pgTAP), functions/ (Edge Functions), seed.sql
@@ -149,6 +149,7 @@ The values below are placeholders until the client supplies final assets. Do not
 | Brand fonts (body and heading) | Inter from Google Fonts via `@expo-google-fonts/inter` (Regular 400 and SemiBold 600). Package metadata lists `MIT AND OFL-1.1`. Confirm the licence before any release. | `brandFonts` in `brand.ts`; the `expo-font` plugin entry in `apps/mobile/app.json`; the imports in `apps/mobile/app/_layout.tsx` |
 | Licensed font files and final brand fonts | Not yet received from the client | Client input. Replace the placeholder fonts when they arrive. |
 | App icon, adaptive icon, splash and favicon | Solid placeholder images (PR #17). Final artwork comes with DSGN-01. | `apps/mobile/assets/` |
+| Custom food and loyalty icons, empty-state illustrations, image fallback | Original placeholder drawings (added in THEME-05). Final art comes with DSGN-01. Licences in [docs/licences.md](docs/licences.md). | `packages/ui/src/icons/custom.tsx`, `packages/ui/src/illustrations/Illustration.tsx` |
 
 ## Continuous Integration (DEVOPS-02)
 

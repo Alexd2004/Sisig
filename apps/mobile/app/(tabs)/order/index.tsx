@@ -1,13 +1,15 @@
 import { View, ScrollView, FlatList, StyleSheet } from 'react-native';
+import { useFormat, useTranslation } from '@sisig/i18n';
 import { Button, Text, useThemedStyles, type AppColors } from '@sisig/ui';
 import { OrderingPausedCard } from '../../../src/components/OrderingPausedCard';
 import { useFeature } from '../../../src/config/useFeature';
 
+// Sample menu until the menu screens land. Names are translation keys; prices are integer cents.
 const SAMPLE_ITEMS = [
-  { id: '1', name: 'Classic Burger', price: '$12.99' },
-  { id: '2', name: 'Sisig Bowl', price: '$10.99' },
-  { id: '3', name: 'Sweet Potato Fries', price: '$5.99' },
-];
+  { id: '1', nameKey: 'order.samples.burger', cents: 1299 },
+  { id: '2', nameKey: 'order.samples.sisigBowl', cents: 1099 },
+  { id: '3', nameKey: 'order.samples.fries', cents: 599 },
+] as const;
 
 const createStyles = (c: AppColors) =>
   StyleSheet.create({
@@ -61,6 +63,8 @@ const createStyles = (c: AppColors) =>
   });
 
 export default function OrderScreen(): JSX.Element {
+  const { t } = useTranslation();
+  const { formatPrice } = useFormat();
   const styles = useThemedStyles(createStyles);
   const ordering = useFeature('ordering');
 
@@ -69,7 +73,7 @@ export default function OrderScreen(): JSX.Element {
     return (
       <ScrollView style={styles.container}>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Place an Order</Text>
+          <Text style={styles.sectionTitle}>{t('order.title')}</Text>
         </View>
         <OrderingPausedCard message={ordering.message} />
       </ScrollView>
@@ -79,7 +83,7 @@ export default function OrderScreen(): JSX.Element {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Place an Order</Text>
+        <Text style={styles.sectionTitle}>{t('order.title')}</Text>
       </View>
 
       <FlatList
@@ -89,17 +93,17 @@ export default function OrderScreen(): JSX.Element {
         renderItem={({ item }) => (
           <View style={styles.itemCard}>
             <View style={styles.itemInfo}>
-              <Text style={styles.itemName}>{item.name}</Text>
-              <Text style={styles.itemPrice}>{item.price}</Text>
+              <Text style={styles.itemName}>{t(item.nameKey)}</Text>
+              <Text style={styles.itemPrice}>{formatPrice(item.cents)}</Text>
             </View>
-            <Button title="Add" onPress={() => {}} />
+            <Button title={t('order.add')} onPress={() => {}} />
           </View>
         )}
       />
 
       <View style={styles.cartSection}>
-        <Text style={styles.cartTitle}>Cart Total: $0.00</Text>
-        <Button title="Checkout" onPress={() => {}} style={styles.checkoutButton} />
+        <Text style={styles.cartTitle}>{t('order.cartTotal', { total: formatPrice(0) })}</Text>
+        <Button title={t('order.checkout')} onPress={() => {}} style={styles.checkoutButton} />
       </View>
     </ScrollView>
   );

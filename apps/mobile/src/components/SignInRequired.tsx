@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { useTranslation } from '@sisig/i18n';
 import { Button, Text, useThemedStyles, type AppColors } from '@sisig/ui';
 import { useSession } from '../session/session';
 
@@ -47,6 +48,7 @@ export function SignInRequired({
   returnTo,
   children,
 }: SignInRequiredProps): JSX.Element {
+  const { t } = useTranslation();
   const { status } = useSession();
   const styles = useThemedStyles(createStyles);
 
@@ -59,7 +61,7 @@ export function SignInRequired({
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.prompt}>{prompt}</Text>
       <Button
-        title="Sign in"
+        title={t('signInRequired.button')}
         onPress={() => router.push({ pathname: '/login', params: { returnTo } })}
         style={styles.button}
       />

@@ -12,15 +12,16 @@ This guide explains how the Sisig Eh! rewards app fits together: the apps and pa
 4. [PLAT-02: Navigation Architecture](#plat-02-navigation-architecture)
 5. [PLAT-03: Session and Data Layer](#plat-03-session-and-data-layer)
 6. [PLAT-06: Remote Config and Forced Update](#plat-06-remote-config-and-forced-update)
-7. [THEME-01: Design System](#theme-01-design-system)
-8. [MORE-06: CMS Content Renderer](#more-06-cms-content-renderer)
-9. [Claude Integration](#claude-integration)
-10. [Integration Points](#integration-points)
-11. [Development Workflow](#development-workflow)
-12. [Deployment Strategy](#deployment-strategy)
-13. [Summary of Key Decisions](#summary-of-key-decisions)
-14. [Next Steps](#next-steps)
-15. [Related Documents](#related-documents)
+7. [PLAT-09: Internationalisation and Formatting](#plat-09-internationalisation-and-formatting)
+8. [THEME-01: Design System](#theme-01-design-system)
+9. [MORE-06: CMS Content Renderer](#more-06-cms-content-renderer)
+10. [Claude Integration](#claude-integration)
+11. [Integration Points](#integration-points)
+12. [Development Workflow](#development-workflow)
+13. [Deployment Strategy](#deployment-strategy)
+14. [Summary of Key Decisions](#summary-of-key-decisions)
+15. [Next Steps](#next-steps)
+16. [Related Documents](#related-documents)
 
 ---
 
@@ -32,7 +33,8 @@ Sisig is a mobile-first rewards and ordering app. The repository is a pnpm works
 |------|------|------------------|
 | Mobile app | `apps/mobile` | Expo SDK 51 (React Native 0.74, React 18.2), Expo Router 3, TypeScript strict mode. Runs as a development build (a "dev client": a debug build of the app with Expo's developer tools). Expo Go is not supported. |
 | Admin app | `apps/admin` | A `package.json` only. Every script echoes a placeholder message. The scaffold is planned (ADM-01). [ADR 0001](adr/0001-admin-web-framework.md) proposes a Vite + React SPA on Vercel, pending the owner's acceptance (added in ADM-05). |
-| `@sisig/ui` | `packages/ui` | Brand tokens, Tamagui config, theme hooks, and the `Button`, `Text` and `TextInput` components. |
+| `@sisig/ui` | `packages/ui` | Brand tokens, Tamagui config, theme hooks, the core UI kit (THEME-02), and overlays and feedback states (Sheet, Dialog, Toast, skeletons, empty/error states; THEME-04). |
+| `@sisig/i18n` | `packages/i18n` | Translations (i18next, one JSON file per namespace), the en-XA pseudo-locale, and the price, points, date and pickup-time formatters. Added in PLAT-09. |
 | `@sisig/api` | `packages/api` | Supabase client factory, error normalisation, QueryClient factory, query keys, persistence allowlist, menu query hooks, order and redeem mutations, generated database types. |
 | `@sisig/claude` | `packages/claude` | A wrapper around `@anthropic-ai/sdk` plus helper functions. No screen calls it yet (see [Claude Integration](#claude-integration)). |
 | `@sisig/config` | `packages/config` | Shared `tsconfig.json`, ESLint and Prettier config. |
@@ -48,6 +50,7 @@ flowchart LR
   end
   subgraph pkgs["packages/"]
     ui["@sisig/ui"]
+    i18n["@sisig/i18n"]
     api["@sisig/api"]
     claude["@sisig/claude"]
     config["@sisig/config"]
@@ -61,6 +64,8 @@ flowchart LR
   anthropic["Claude API"]
 
   mobile --> ui
+  mobile --> i18n
+  ui --> i18n
   mobile --> api
   mobile --> claude
   admin -.-> config
@@ -82,9 +87,10 @@ Solid arrows are calls the app makes on `main`. Dotted arrows are code that exis
 
 | Workspace | Build script | Workspace dependencies |
 |-----------|--------------|------------------------|
-| `@sisig/mobile` | none (Turborepo skips it; CI bundles it with `expo export`, and release builds are planned, DEVOPS-04) | `@sisig/ui`, `@sisig/api`, `@sisig/claude`; `@sisig/config` (dev) |
+| `@sisig/mobile` | none (Turborepo skips it; CI bundles it with `expo export`, and release builds are planned, DEVOPS-04) | `@sisig/ui`, `@sisig/i18n`, `@sisig/api`, `@sisig/claude`; `@sisig/config` (dev) |
 | `@sisig/admin` | echo placeholder | `@sisig/config` (dev) |
-| `@sisig/ui` | `tsc` to `dist/` | `@sisig/config` (dev) |
+| `@sisig/ui` | `tsc` to `dist/` | `@sisig/i18n`; `@sisig/config` (dev) |
+| `@sisig/i18n` | `tsc` to `dist/` (copies the JSON resources) | `@sisig/config` (dev) |
 | `@sisig/api` | `tsc` to `dist/` | `@sisig/config` (dev) |
 | `@sisig/claude` | `tsc` to `dist/` | `@sisig/config` (dev) |
 | `@sisig/config` | none | none |
@@ -94,6 +100,7 @@ flowchart LR
   mobile["@sisig/mobile"]
   admin["@sisig/admin"]
   ui["@sisig/ui"]
+  i18n["@sisig/i18n"]
   api["@sisig/api"]
   claude["@sisig/claude"]
   config["@sisig/config<br/>no build step"]
@@ -101,8 +108,11 @@ flowchart LR
   supabasejs["@supabase/supabase-js"]
   tanstack["@tanstack/react-query"]
   sdk["@anthropic-ai/sdk ^0.24"]
+  i18next["i18next 25, react-i18next 15"]
 
   mobile --> ui
+  mobile --> i18n
+  ui --> i18n
   mobile --> api
   mobile --> claude
   mobile -.->|dev| config
@@ -114,6 +124,7 @@ flowchart LR
   api --> supabasejs
   api --> tanstack
   claude --> sdk
+  i18n --> i18next
 ```
 
 Workspace dependencies come from each `package.json`. Solid arrows are runtime dependencies; dotted arrows are dev dependencies. The bottom row shows the main third-party library behind each package.
@@ -136,7 +147,7 @@ The `^...` suffix selects every workspace the mobile app depends on, but not the
 flowchart TB
   cmd["pnpm turbo run build<br/>--filter='@sisig/mobile^...'"]
   cfg["@sisig/config<br/>no build script, nothing to run"]
-  tsc["tsc runs in parallel:<br/>@sisig/ui, @sisig/api, @sisig/claude"]
+  tsc["tsc: @sisig/i18n first, then<br/>@sisig/ui, @sisig/api, @sisig/claude in parallel"]
   dist["packages/*/dist<br/>index.js and .d.ts files"]
   metro["Metro, Jest and tsc in apps/mobile<br/>resolve @sisig/* through main and exports"]
   run["expo start --dev-client<br/>or expo export in CI"]
@@ -148,7 +159,7 @@ flowchart TB
   metro --> run
 ```
 
-The three package builds only depend on `@sisig/config`, so they run side by side. The app reads their `dist/` output, so a stale `dist/` means stale code on the device.
+`@sisig/ui` depends on `@sisig/i18n` (since PLAT-09), so Turborepo builds i18n first; the other builds run side by side. The app reads their `dist/` output, so a stale `dist/` means stale code on the device.
 
 ---
 
@@ -158,7 +169,7 @@ The full Supabase guide is [SUPABASE.md](SUPABASE.md). Conventions for migration
 
 - **Postgres on Supabase.** Forward-only migrations live in `supabase/migrations/`. Never edit an applied migration; add a new one.
 - **Row-Level Security (RLS).** Every table created in the `public` schema enables RLS. The `private` schema holds internal functions (for example `custom_access_token_hook`) and is not exposed through PostgREST.
-- **Current `public` tables** (from `packages/api/src/database.types.ts`): `profiles`, `user_roles`, `products`, `orders`, `order_items`, `locations`, `loyalty_settings`, `points_ledger`, `point_balances`, `rewards`, `reward_redemptions`, `app_config` (PLAT-06), and the CMS content tables `faq_items`, `legal_documents`, `legal_acceptances`, `verses`, `pages` and `home_banners` (added in DATA-10; see [CMS content](SUPABASE.md#cms-content-data-10)).
+- **Current `public` tables** (from `packages/api/src/database.types.ts`): `profiles`, `user_roles`, `products`, `orders`, `order_items`, `locations`, `loyalty_settings`, `points_ledger`, `point_balances`, `rewards`, `reward_redemptions`, `app_config` (PLAT-06), the CMS content tables `faq_items`, `legal_documents`, `legal_acceptances`, `verses`, `pages` and `home_banners` (added in DATA-10; see [CMS content](SUPABASE.md#cms-content-data-10)), and `store_settings`, `store_closures` and `favourites` plus the `store_public` view (added in DATA-09).
 - **PR #19 (DATA-04)** dropped `public.users`, the `user_role` enum, and the legacy `loyalty_points` and `loyalty_transactions` tables. Identity now lives in `profiles` and `user_roles` (DATA-02). Loyalty now uses the ledger tables above.
 - **Money is integer cents**, with non-negative checks.
 - **Points change only through RPCs** (database functions called over PostgREST). The posting and redemption RPCs are planned (LOY-01, LOY-03, LOY-04).
@@ -247,7 +258,7 @@ Guests can browse Home, Order and More. Rewards and Code show a sign-in prompt i
 
 ### Tabs
 
-- Five tabs: Home, Order, Rewards, Code, More. Each has a `tabBarAccessibilityLabel` (for example "Rewards tab") and a Material Community icon.
+- Five tabs: Home, Order, Rewards, Code, More. Each has a `tabBarAccessibilityLabel` (for example "Rewards tab") and a `TabIcon` from `@sisig/ui` (THEME-05) that draws the active tab in `primary` with a heavier stroke.
 - The Tabs layout hides its own header. Each tab's Stack draws the header with colours from `useStackScreenOptions` (`src/navigation/stack-options.ts`).
 - Tapping the active tab pops that tab's stack to its root. `popTabStackToRoot` (`src/navigation/pop-to-root.ts`) dispatches `POP_TO_TOP` to the nested stack only, so other tabs keep their stacks.
 - The More tab shows Sign In (opens `/login` with `returnTo=/more`) or Sign Out (calls `useSession().signOut`). Its other menu items only log to the console for now.
@@ -484,6 +495,30 @@ flowchart TB
 
 ---
 
+## PLAT-09: Internationalisation and Formatting
+
+Added in PLAT-09. English (en-CA) is the only shipped language for v1, but every user-facing string in the shared UI kit and the app shell comes from translation files, so adding French later needs resource files and one registration entry, not component code changes. Full details: [packages/i18n/README.md](../packages/i18n/README.md).
+
+| Piece | Where | Role |
+|---|---|---|
+| i18next instance | `packages/i18n/src/instance.ts` | The only i18next copy. Bundled resources, so init is synchronous; `setAppLocale()` switches language |
+| Resource files | `packages/i18n/src/locales/<locale>/{ui,shell}.json` | `ui`: shared components. `shell`: tabs, headers, shell components and screens |
+| Formatters | `packages/i18n/src/format.ts`, `useFormat()` | Prices (CAD), points, dates and pickup times. Default locale en-CA, time zone America/Edmonton |
+| Pseudo-locale | `packages/i18n/src/pseudo.ts` | `en-XA`, generated from en-CA: accented, ~40% longer, bracketed |
+| Locale selection | `apps/mobile/src/i18n/app-locale.ts` | At startup: `EXPO_PUBLIC_LOCALE` (dev builds), else the first device locale with resources (expo-localization), else en-CA |
+| Lint | `apps/mobile/.eslintrc.js` | `react/jsx-no-literals` and a text-prop rule fail on raw strings in JSX in `app/` and `src/` |
+
+Rules:
+
+- Write no user-facing text in `apps/mobile` JSX; add it to `shell.json` and call `t()`. Values go in as interpolation (`{{total}}`), never by joining strings.
+- Format money, points, dates and times only through `@sisig/i18n` (or `useFormat()` in components). Dates and times show the store's time zone, not the device's.
+- Server-authored text (announcements, a custom paused message) is shown as written. The four AI demo screens are excluded from the lint rule with a `TODO(PLAT-09)` until the AI feature is scoped.
+- Hermes (RN 0.74) has no `Intl.PluralRules` or `NumberFormat.formatToParts`; the formatters avoid them and pickup times set the hour cycle explicitly. A second language with different plural rules needs a PluralRules polyfill (see the package README).
+
+To add a language: add `packages/i18n/src/locales/<tag>/` with one JSON file per namespace, and register it in `packages/i18n/src/locales/index.ts` (a test fails if you forget). No component code changes. Check the language's plural rules (Hermes needs a PluralRules polyfill for French) and clock (`hourCycleFor`); the package README has the checklist. The device language then selects it.
+
+---
+
 ## THEME-01: Design System
 
 ### Design Philosophy
@@ -673,11 +708,87 @@ Feature screens (and admin via THEME-07) build on these primitives from `@sisig/
 - `FormField` errors are announced: the error container is an Android polite live region (TalkBack), and on iOS the message is sent with `AccessibilityInfo.announceForAccessibility`, because VoiceOver has no live regions. The control's accessibility label also includes the current error.
 - All text goes through `Text`/`TextInput`, so OS font scaling stays on and capped at `FONT_SCALE_CAP`.
 
-**Haptics:** primary `Button` presses call `useHaptics().impactLight()`. The default is a no-op because expo-haptics is a native module and is not installed yet. UXQ-08 wires it by wrapping the app in `HapticsProvider`.
+**Haptics:** primary `Button` presses call `useHaptics().impactLight()`, and THEME-04 toasts call `notificationSuccess()` / `notificationError()`. Without a `HapticsProvider` every method is a no-op, so the kit needs no native module. UXQ-08 added the real implementation (expo-haptics, mounted in `app/_layout.tsx`), `selection()` and `notificationWarning()`, and `useHaptics().play(event)` with the conventions table. Screens use `play()`; the primitives are for kit components (a grep test checks the app). See [HAPTICS.md](HAPTICS.md).
 
-**Formatting:** `formatPoints` (`1250` -> `'1,250 pts'`) and `formatPrice` (integer cents, `1499` -> `'$14.99'`, en-CA/CAD) live in `packages/ui/src/format/format.ts` until PLAT-09 centralises formatters.
+**Formatting:** `formatPoints` (`1250` -> `'1,250 pts'`) and `formatPrice` (integer cents, `1499` -> `'$14.99'`, en-CA/CAD) moved to `@sisig/i18n` in PLAT-09 (see [PLAT-09](#plat-09-internationalisation-and-formatting)). `@sisig/ui` re-exports them, and `Price`, `Points`, `FormField` and `Checkbox` take their text from the `ui` namespace.
 
 **Safe area:** `react-native-safe-area-context` is a peer dependency of `@sisig/ui` (already in the dev client). expo-router's root provides the `SafeAreaProvider`.
+
+### THEME-04: Feedback and Overlays
+
+Added in THEME-04. Built from the THEME-02 kit and React Native core (`Modal`, `Animated`, `PanResponder`, `Keyboard`, `AccessibilityInfo`), so no new dependency or dev client rebuild. Nothing is wired into app screens yet: PLAT-07 mounts `ToastProvider` and `OfflineBanner` and uses the states.
+
+| Component | Path | Use |
+|-----------|------|-----|
+| `Sheet` | `src/overlays/Sheet.tsx` | Bottom sheet for item options and redeem confirmation. `snapPoints` (fractions of the space under the top inset, default `[0.5, 0.9]`; sorted ascending, equal heights merged, and the indices of `initialSnapIndex` and `onSnapChange` refer to that ascending list), pinned `footer`. |
+| `Dialog` | `src/overlays/Dialog.tsx` | Destructive confirmation (delete account, cancel order). Required verb-first `confirmLabel` and `cancelLabel`. |
+| `ToastProvider`, `useToast` | `src/overlays/Toast.tsx` | `useToast().show({ message, variant: 'success' \| 'error' \| 'info' })`, `dismiss(id?)`. `bottomOffset` on the provider lifts toasts above a tab bar. The API object keeps its identity, so it is safe in effect dependencies. |
+| `Skeleton`, `SkeletonLayout` | `src/feedback/Skeleton.tsx` | `variant` `list` (ListItem rows), `card` (Card), `detail` (hero, title, text). |
+| `Spinner` | `src/feedback/Spinner.tsx` | Themed `ActivityIndicator`, announced as a busy progress bar. |
+| `EmptyState`, `ErrorState` | `src/feedback/` | `illustration`, `title`, `body` and a required action (`action` / `onRetry`). |
+| `OfflineBanner` | `src/feedback/OfflineBanner.tsx` | Presentational: the caller passes `visible`; PLAT-07 owns connectivity. |
+| `useReduceMotion` | `src/useReduceMotion.ts` | The OS Reduce Motion setting, live, from one app-wide subscription. |
+
+**Behaviour and accessibility rules:**
+- **Sheet:** drag the handle or header between snap points; releasing it below 75% of the lowest snap height (a drag down of more than a quarter of it), or a fast fling down from the lowest snap point, closes the sheet. If the parent keeps it open, it springs back. Screen-reader users resize with the adjustable handle (swipe up/down) and close with the Close button, the VoiceOver escape gesture or the Android back button. On iOS the sheet moves above the keyboard (including QuickType and hardware-keyboard frame changes); on Android the Modal window resizes itself. The snap maths (`sheetMath.ts`) and the pan handlers are unit tested; the real gesture, keyboard behaviour and Android top inset need a device check.
+- **Dialog:** only the confirm button runs `onConfirm`. Cancel, the backdrop, the escape gesture and the back button all cancel, and none of them work while an async confirm is running. Focus starts on the title and the cancel button comes before the destructive one.
+- **Focus trap:** Sheet and Dialog render in a `Modal`, a separate window that VoiceOver and TalkBack cannot leave; the panel also sets `accessibilityViewIsModal` for VoiceOver. When the Modal has been presented (`onShow`, or straight away when reopened during its close animation), screen-reader focus moves to the title. Focus is not restored to the trigger on close (React Native has no API for the focused element).
+- **Toast:** one toast at a time, and taps pass through it (it has no actions); later ones queue in order and never overlap. Defaults are 4 s (6 s for errors), stretched to Android's accessibility timeout setting. When a toast appears, success and error play the matching haptic (real on device since UXQ-08), so a screen that shows a success toast does not also call `play()` for the same moment. Screen readers announce it: VoiceOver through `announceForAccessibility`, TalkBack through an always-mounted live region (assertive for errors). Toasts render under an open `Modal`, so show "Points added!" after the redeem sheet closes.
+- **Reduced motion:** Sheet, Dialog and Toast appear and disappear without sliding, fading or scaling, and skeletons do not pulse. Skeletons use an opacity pulse, not a moving shimmer. `Spinner` is the system indicator and keeps spinning.
+- **Skeletons are hidden from screen readers.** The screen says it is loading in its own way (for example `Spinner`).
+- **Copy:** error and empty states always have an action. `ErrorState` defaults to "We couldn't load this" / "Something went wrong on our end. Please try again." / "Try again", and announces its title and body when it appears (on both platforms, because it mounts in place of content and has no pre-mounted live region). Copy never blames the user.
+- **`scrim` token:** a translucent backdrop colour in both themes (`brand.ts`). It is decorative and never under text, so the contrast test leaves it out, as it does `border`.
+
+### THEME-05: Icons, Images and Illustrations
+
+Added in THEME-05. All of it is exported from `@sisig/ui`. Licences for every icon and illustration are in [licences.md](licences.md).
+
+**New native modules.** THEME-05 adds `react-native-svg` (15.2.0) and `expo-image` (~1.13.0), the versions Expo SDK 51 expects. Both are peer dependencies of `@sisig/ui` and dependencies of `apps/mobile`. Rebuild the dev client (`expo run:android`) after pulling this change; an older dev client fails with an "RNSVG" or "ExpoImage" native view error.
+
+#### Icons
+
+```tsx
+<Icon name="pointsCoin" size="md" color="accent" accessibilityLabel="Points" />
+<Icon name="chevronRight" />  // decorative: hidden from screen readers
+```
+
+| Prop | Values |
+|------|--------|
+| `name` | A key of the `ICONS` registry (`packages/ui/src/icons/registry.ts`). TypeScript rejects unknown names. |
+| `size` | `sm` 16, `md` 20, `lg` 24 (default), `xl` 32, or a number of pt |
+| `color` | A semantic token (`foreground` by default). Raw colours are not accepted. |
+| `strokeWidth` | Defaults to 2 |
+| `accessibilityLabel` | Only when the icon alone carries meaning. Without it the icon is decorative: `accessibilityElementsHidden` (iOS) and `importantForAccessibility="no-hide-descendants"` (Android). |
+
+- **Registry.** 16 Lucide icons and 6 custom icons: `sisigPlate`, `riceBowl`, `pointsCoin`, `qr`, `receipt`, `deliveryBike`. The custom ones are PLACEHOLDER art until DSGN-01 (listed in `PLACEHOLDER_ICON_NAMES`). To add or replace an icon, change one line in the registry; a custom icon is a component taking `{ size, color, strokeWidth }` (`GlyphProps`) that draws only with `color`.
+- **Why Lucide is copied, not imported.** `@tamagui/lucide-icons` exports about 1,760 icons from one barrel. Metro in SDK 51 neither tree-shakes nor reads the package's per-icon `exports`, so importing it grew the Android bundle from 4.1 MB to 7.4 MB. The 16 icons the app uses are copied into `packages/ui/src/icons/lucide.tsx` instead (the bundle is 4.3 MB with THEME-05, including `react-native-svg` and `expo-image`). To add one, copy the child elements of its SVG from lucide.dev into a new function there, drop the stroke attributes (`GlyphSvg` sets them), register it and list it in [licences.md](licences.md).
+- **Tab icons.** `TabIcon` takes `name` and `focused` (React Navigation's `tabBarIcon` argument). Active: `primary` and a 2.5 stroke. Inactive: `foregroundMuted` and a 2 stroke. The tab layout sets its label tint colours from the same `TAB_ICON_COLORS`, and the stroke change means colour is not the only cue. It is always decorative because the tab button carries the label.
+
+#### AppImage
+
+```tsx
+<AppImage uri={item.imageUrl} blurhash={item.blurhash} preset="thumbnail" accessibilityLabel={item.name} />
+<AppImage uri={heroUrl} preset="card" decorative />
+```
+
+- **Accessibility.** Pass `accessibilityLabel` (announced as one image) or `decorative` (hidden). TypeScript rejects neither and both. A blank label (for example an empty menu item name) is treated as decorative rather than announced as an unnamed image.
+- **Sizing.** The preset sets the box and the request size; use `style` for margins and alignment, not to resize the box.
+- **Presets.** `thumbnail` is a fixed 72x72 pt box for list rows. `card` fills its container's width at 16:9; requests assume a 400 pt wide layout.
+- **Loading.** The container is filled with `surfaceMuted`. A `blurhash`, when given, is drawn on top until the image arrives, then expo-image crossfades in 150 ms (opacity only).
+- **Never broken.** A `null`, `undefined` or blank `uri`, or a failed load (`onError`), shows the branded fallback: the `sisigPlate` icon in `foregroundMuted`, plus "Photo coming soon" on `card`. A new `uri` clears the failure, so recycled list rows recover, and a failed image retries when the app comes back to the foreground after being in the background (for example after being offline). It does not retry while the app stays open; a missing photo (404) is retried on each return, which is cheap.
+- **Caching.** `cachePolicy="memory-disk"`, with `recyclingKey` set to the URI for list recycling.
+- **Sized requests.** `storageImageUrl` rewrites a public Supabase Storage URL (`/storage/v1/object/public/...`) to the transformation endpoint (`/storage/v1/render/image/public/...?width=&height=&quality=70&resize=`). The size is the preset in pt times the pixel ratio, capped at 3x: a thumbnail is 216x216 px. Other URIs pass through unchanged.
+
+**Transformations are off by default.** Supabase image transformations are a paid-plan feature; with them on but unavailable, every request fails and the fallback shows. So AppImage requests the original URI until the app is wrapped in `<ImageConfigProvider value={{ storageTransforms: true }}>`. The menu image buckets (DATA-11) decide this:
+
+- If the plan has transformations, turn the switch on.
+- If not, DATA-11 stores pre-sized renditions (a thumbnail of at most 216x216 px) and passes the thumbnail rendition's URI to AppImage.
+
+**Verifying the 150 KB thumbnail budget** (THEME-05 AC, deferred until DATA-11 has real images): open a menu list on a device, watch the image requests in the React Native DevTools network panel (or a proxy such as Proxyman), and check that each thumbnail response is under 150 KB.
+
+#### Empty-state illustrations
+
+`<Illustration name="emptyBag" />` with `emptyBag`, `noOrders`, `noRewards` and `noResults`. They are 160 pt by default, coloured from the theme (so they follow light and dark mode), and decorative unless given an `accessibilityLabel`. They are PLACEHOLDER art until DSGN-01. THEME-04's `EmptyState` places them; this ticket only draws them.
 
 ---
 
